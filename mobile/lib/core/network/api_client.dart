@@ -10,27 +10,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ApiClient {
   late final Dio dio;
 
-  // --- SERVER URL CONFIGURATION ---
-  // 1. Máy thật cùng Wi-Fi với máy tính: 'http://192.168.100.20:8080/api/v1'
-  // 2. Android Emulator (Giả lập): 'http://10.0.2.2:8080/api/v1'
-  // 3. iOS Simulator / Web / Windows: 'http://localhost:8080/api/v1'
-  // 4. Render Cloud Production: 'https://bodypilot-to4y.onrender.com/api/v1'
-
   static const String physicalDeviceUrl = 'http://192.168.1.226:8080/api/v1';
   static const String localAndroidUrl = 'http://10.0.2.2:8080/api/v1';
   static const String localIosUrl = 'http://localhost:8080/api/v1';
   static const String renderCloudUrl = 'https://bodypilot-to4y.onrender.com/api/v1';
 
-  // --- CHỌN MÔI TRƯỜNG TEST BACKEND ---
-  // Đặt useLocal = true để gọi Backend local đang chạy trên máy tính
-  // Đặt isEmulator = true nếu test trên máy ảo Android (10.0.2.2), false nếu test trên điện thoại thật (192.168.1.226)
-  static const bool useLocal = true;
+  static const bool useLocal = false;
   static const bool isEmulator = true;
 
   static String get baseUrl {
     if (useLocal) {
       if (kIsWeb || (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux))) {
-        return localIosUrl; // http://localhost:8080/api/v1 khi chạy trên Desktop/Web
+        return localIosUrl;
       }
       return isEmulator ? localAndroidUrl : physicalDeviceUrl;
     }
