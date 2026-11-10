@@ -77,9 +77,10 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
                                 );
                                 return;
                               }
-                              if (newP.length < 6) {
+                              final passRegex = RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{6,}$');
+                              if (!passRegex.hasMatch(newP)) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Mật khẩu mới phải dài từ 6 ký tự!'), backgroundColor: Colors.red),
+                                  const SnackBar(content: Text('Mật khẩu mới phải tối thiểu 6 ký tự, gồm chữ hoa, thường, số và ký tự đặc biệt!'), backgroundColor: Colors.red),
                                 );
                                 return;
                               }

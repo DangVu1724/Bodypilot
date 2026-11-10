@@ -1,9 +1,11 @@
+import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:mobile/core/network/network_connectivity_service.dart';
 import 'package:mobile/core/routes/app_pages.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/data/services/token_service.dart';
-
-import 'package:mobile/core/network/network_connectivity_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ApiClient {
   late final Dio dio;
@@ -19,12 +21,19 @@ class ApiClient {
   static const String localIosUrl = 'http://localhost:8080/api/v1';
   static const String renderCloudUrl = 'https://bodypilot-to4y.onrender.com/api/v1';
 
-  // Chọn URL backend phù hợp:
-  // - Nếu dùng máy thật kết nối Backend local trên PC: trả về physicalDeviceUrl
-  // - Nếu dùng Render Cloud: trả về renderCloudUrl
-  // - Nếu dùng máy giả lập: chọn localAndroidUrl hoặc localIosUrl
+  // --- CHỌN MÔI TRƯỜNG TEST BACKEND ---
+  // Đặt useLocal = true để gọi Backend local đang chạy trên máy tính
+  // Đặt isEmulator = true nếu test trên máy ảo Android (10.0.2.2), false nếu test trên điện thoại thật (192.168.1.226)
+  static const bool useLocal = true;
+  static const bool isEmulator = true;
+
   static String get baseUrl {
-    // Kết nối Render Cloud Backend
+    if (useLocal) {
+      if (kIsWeb || (!kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux))) {
+        return localIosUrl; // http://localhost:8080/api/v1 khi chạy trên Desktop/Web
+      }
+      return isEmulator ? localAndroidUrl : physicalDeviceUrl;
+    }
     return renderCloudUrl;
   }
 
@@ -52,7 +61,12 @@ class ApiClient {
             );
           }
 
-          final token = TokenService.getToken();
+          String? token;
+          try {
+            token = Supabase.instance.client.auth.currentSession?.accessToken;
+          } catch (_) {}
+          token ??= TokenService.getToken();
+
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           } else {

@@ -65,6 +65,7 @@ public class SecurityConfig {
                         "/api/v1/workout-sessions/**").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/**", "/api/v1/test-notifications/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/users").hasRole("ADMIN")
+                .requestMatchers("/api/v1/users/me").authenticated()
                 .requestMatchers("/api/v1/users/{userId}", "/api/v1/users/{userId}/**")
                         .access(userSecurity::checkOwnerOrAdmin)
                 .anyRequest().authenticated()

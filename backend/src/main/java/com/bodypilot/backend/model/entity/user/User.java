@@ -43,7 +43,4 @@ public class User extends BaseEntity {
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private UserProfile profile;
-
-    @Builder.Default
-    private boolean mfaEnabled = false;
 }

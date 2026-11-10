@@ -23,13 +23,21 @@ public class ApplicationConfig {
 
     @Bean
     public UserDetailsService userDetailsService() {
-        return username -> userRepository.findByEmail(username)
-                .map(user -> org.springframework.security.core.userdetails.User.builder()
-                        .username(user.getEmail())
-                        .password(user.getPassword())
-                        .roles(user.getRole().name())
-                        .build())
-                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        return identifier -> {
+            java.util.Optional<com.bodypilot.backend.model.entity.user.User> userOpt = userRepository.findByEmail(identifier);
+            if (userOpt.isEmpty()) {
+                try {
+                    userOpt = userRepository.findById(java.util.UUID.fromString(identifier));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+            return userOpt.map(user -> org.springframework.security.core.userdetails.User.builder()
+                            .username(user.getEmail())
+                            .password(user.getPassword() != null ? user.getPassword() : "")
+                            .roles(user.getRole().name())
+                            .build())
+                    .orElseThrow(() -> new UsernameNotFoundException("User not found with identifier: " + identifier));
+        };
     }
 
     @Bean

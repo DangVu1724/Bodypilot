@@ -12,6 +12,15 @@ import 'package:mobile/core/network/api_client.dart';
 import 'package:mobile/data/services/token_service.dart';
 
 class UserRepository {
+  Future<UserModel> getCurrentUser() async {
+    try {
+      final response = await apiClient.get('/users/me');
+      return UserModel.fromJson(response.data['data']);
+    } on DioException catch (e) {
+      throw Exception(e.response?.data['message'] ?? 'Network error');
+    }
+  }
+
   Future<UserModel> getUserDetails(String userId) async {
     try {
       final response = await apiClient.get('/users/$userId');

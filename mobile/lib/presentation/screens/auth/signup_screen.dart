@@ -25,13 +25,17 @@ class SignUpView extends StatelessWidget {
       listenWhen: (previous, current) => previous.status != current.status,
       listener: (context, state) {
         if (state.status == SignupStatus.success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Đăng ký thành công! Vui lòng đăng nhập.'),
-              backgroundColor: Colors.green,
-            ),
-          );
-          context.go(AppRoutes.login);
+          if (state.requiresEmailConfirmation) {
+            _showEmailConfirmationBottomSheet(context, context.read<SignupCubit>());
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Đăng ký thành công! Vui lòng đăng nhập.'),
+                backgroundColor: Colors.green,
+              ),
+            );
+            context.go(AppRoutes.login);
+          }
         } else if (state.status == SignupStatus.failure) {
           final isOffline = (state.errorMessage ?? '').contains('kết nối mạng') || 
                             (state.errorMessage ?? '').contains('Wifi/4G');
@@ -225,7 +229,7 @@ class SignUpView extends StatelessWidget {
                           onPressed: cubit.togglePasswordVisibility,
                         ),
                         errorText: state.password.isNotEmpty && !state.isValidPassword
-                            ? 'Mật khẩu phải chứa ít nhất 6 ký tự'
+                            ? 'Mật khẩu tối thiểu 6 ký tự gồm chữ hoa, thường, số và ký tự đặc biệt'
                             : null,
                         errorStyle: GoogleFonts.plusJakartaSans(fontSize: 12),
                         filled: true,
@@ -398,6 +402,248 @@ class SignUpView extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  void _showEmailConfirmationBottomSheet(BuildContext context, SignupCubit cubit) {
+    final TextEditingController otpController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (modalContext) {
+        return BlocProvider.value(
+          value: cubit,
+          child: BlocConsumer<SignupCubit, SignupState>(
+            listenWhen: (previous, current) =>
+                previous.isOtpVerified != current.isOtpVerified ||
+                previous.resendSuccessMessage != current.resendSuccessMessage,
+            listener: (sheetContext, state) {
+              if (state.isOtpVerified) {
+                Navigator.of(sheetContext).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Xác thực email thành công! Đang chuyển hướng...'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+                if (state.isProfileComplete) {
+                  context.go(AppRoutes.home);
+                } else {
+                  context.go(AppRoutes.assessment);
+                }
+              } else if (state.resendSuccessMessage != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.resendSuccessMessage!),
+                    backgroundColor: Colors.blueAccent,
+                  ),
+                );
+              }
+            },
+            builder: (sheetContext, state) {
+              return Padding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+                ),
+                child: Container(
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade300,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.mark_email_read_outlined,
+                          color: AppTheme.primary,
+                          size: 40,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Xác nhận Email của bạn',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Supabase đã gửi mã xác thực 6 chữ số và liên kết kích hoạt đến:',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 14,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        state.email,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      TextField(
+                        controller: otpController,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        maxLength: 6,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 8,
+                          color: const Color(0xFF1E293B),
+                        ),
+                        decoration: InputDecoration(
+                          counterText: '',
+                          hintText: '••••••',
+                          hintStyle: GoogleFonts.plusJakartaSans(
+                            color: Colors.grey.shade300,
+                            letterSpacing: 8,
+                          ),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            borderSide: const BorderSide(color: AppTheme.primary, width: 2),
+                          ),
+                        ),
+                      ),
+                      if (state.otpErrorMessage != null) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          state.otpErrorMessage!,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            color: Colors.redAccent,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: state.isVerifyingOtp
+                              ? null
+                              : () => cubit.verifyOtp(otpController.text),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: state.isVerifyingOtp
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  'Kích Hoạt Tài Khoản',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            'Chưa nhận được mã? ',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13.5,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: state.isResendingOtp
+                                ? null
+                                : () => cubit.resendVerificationEmail(),
+                            child: state.isResendingOtp
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(strokeWidth: 1.5),
+                                  )
+                                : Text(
+                                    'Gửi lại',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          context.go(AppRoutes.login);
+                        },
+                        child: Text(
+                          'Tôi sẽ kích hoạt qua liên kết trong Email (Đến Đăng Nhập)',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            color: Colors.grey.shade700,
+                            decoration: TextDecoration.underline,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 }

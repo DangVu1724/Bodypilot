@@ -87,6 +87,9 @@ class LoginCubit extends Cubit<LoginState> {
     if (str.contains('DioException') || str.contains('SocketException') || str.contains('connection error') || str.contains('Failed to connect') || str.contains('NetworkException') || str.contains('network_error')) {
       return 'Không thể kết nối đến máy chủ Backend. Vui lòng kiểm tra lại IP/Wifi hoặc môi trường chạy.';
     }
+    if (str.toLowerCase().contains('email not confirmed')) {
+      return 'Email của bạn chưa được xác thực. Vui lòng kiểm tra hộp thư email (hoặc mục Spam) để nhấn link xác nhận trước khi đăng nhập.';
+    }
     if (str.contains('Bad credentials') || str.contains('401') || str.contains('Invalid email or password')) {
       return 'Email hoặc mật khẩu không chính xác.';
     }

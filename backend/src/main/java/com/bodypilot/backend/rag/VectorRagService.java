@@ -57,7 +57,6 @@ public class VectorRagService {
     }
 
     @EventListener(ApplicationReadyEvent.class)
-    @Transactional(readOnly = true)
     public synchronized void indexDatabaseOnStartup() {
         if (isIndexed)
             return;

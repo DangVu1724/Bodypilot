@@ -17,7 +17,9 @@ import 'package:mobile/data/services/token_service.dart';
 import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
 import 'package:mobile/presentation/bloc/food/food_cubit.dart';
 import 'package:mobile/presentation/bloc/meal/meal_cubit.dart';
+import 'package:mobile/core/constants/supabase_constants.dart';
 import 'package:mobile/presentation/bloc/notification/notification_cubit.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mobile/presentation/bloc/step/step_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_cubit.dart';
 import 'package:mobile/presentation/bloc/workout/exercise_cubit.dart';
@@ -30,6 +32,16 @@ final _logger = Logger();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // 1. Khởi tạo Hive và mở các Box trước tiên
+  await Hive.initFlutter();
+  await Hive.openBox('assessment_box');
+  await Hive.openBox('notification_box');
+
+  networkConnectivityService.init();
+  await TokenService.init();
+
+  // 2. Khởi tạo Firebase & PushNotificationService
   try {
     await Firebase.initializeApp();
     PushNotificationService.init().catchError((e) {
@@ -38,11 +50,22 @@ void main() async {
   } catch (e) {
     _logger.e("Firebase initialization failed: $e");
   }
-  await Hive.initFlutter();
-  await Hive.openBox('assessment_box');
-  await Hive.openBox('notification_box');
-  networkConnectivityService.init();
-  await TokenService.init();
+
+  // 3. Khởi tạo Supabase Authentication
+  if (SupabaseConstants.supabaseUrl.isNotEmpty && SupabaseConstants.supabaseAnonKey.isNotEmpty) {
+    try {
+      await Supabase.initialize(
+        url: SupabaseConstants.supabaseUrl,
+        anonKey: SupabaseConstants.supabaseAnonKey,
+      );
+      _logger.i("Supabase initialized successfully.");
+    } catch (e) {
+      _logger.e("Supabase initialization failed: $e");
+    }
+  } else {
+    _logger.w("Chưa cấu hình Supabase URL hoặc Anon Key trong file supabase_constants.dart");
+  }
+
   runApp(const BodyPilotApp());
 }
 

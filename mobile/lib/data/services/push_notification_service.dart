@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile/data/models/notification_model.dart';
 import 'package:mobile/data/repositories/notification_repository.dart';
@@ -14,6 +15,10 @@ final _logger = Logger();
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
+  await Hive.initFlutter();
+  if (!Hive.isBoxOpen('notification_box')) {
+    await Hive.openBox('notification_box');
+  }
   _logger.i("FCM Background message: ${message.messageId}");
   await PushNotificationService._saveIncomingNotificationToHive(message);
 }
@@ -62,6 +67,9 @@ class PushNotificationService {
 
   static Future<void> _saveIncomingNotificationToHive(RemoteMessage message) async {
     try {
+      if (!Hive.isBoxOpen('notification_box')) {
+        await Hive.openBox('notification_box');
+      }
       final title = message.notification?.title ?? message.data['title'];
       final body = message.notification?.body ?? message.data['body'];
       if (title == null || title.toString().isEmpty) return;

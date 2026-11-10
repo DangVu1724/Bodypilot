@@ -31,6 +31,15 @@ public class UserController {
         return ApiResponse.ok("Users retrieved successfully", userService.searchUsers(search));
     }
 
+    @GetMapping("/me")
+    public ApiResponse<UserResponse> getCurrentUser(org.springframework.security.core.Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new org.springframework.security.authentication.BadCredentialsException("Chưa đăng nhập");
+        }
+        com.bodypilot.backend.model.entity.user.User user = userService.getUserByEmail(authentication.getName());
+        return ApiResponse.ok("Current user retrieved successfully", userService.getUserDetails(user.getId()));
+    }
+
     @GetMapping("/{userId}")
     public ApiResponse<UserResponse> getUser(@PathVariable UUID userId) {
         return ApiResponse.ok("User retrieved successfully", userService.getUserDetails(userId));

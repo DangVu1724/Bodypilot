@@ -1,100 +1,212 @@
 import 'package:core_shared/models/user_model.dart';
-import 'package:dio/dio.dart';
-import 'package:mobile/core/network/api_client.dart';
+import 'package:mobile/data/repositories/user_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class RegisterResult {
+  final bool requiresEmailConfirmation;
+  final bool isProfileComplete;
+
+  RegisterResult({
+    required this.requiresEmailConfirmation,
+    this.isProfileComplete = false,
+  });
+}
 
 class AuthRepository {
-  Future<bool> login(String email, String password) async {
+  SupabaseClient get _client {
     try {
-      final response = await apiClient.post(
-        '/auth/login',
-        data: {'email': email, 'password': password},
+      return Supabase.instance.client;
+    } catch (_) {
+      throw Exception(
+        'Supabase chưa được khởi tạo. Vui lòng điền thông tin URL và Key vào mobile/lib/core/constants/supabase_constants.dart',
       );
-
-      if (response.data['success'] == true) {
-        final token = response.data['data']['token'];
-        final userData = response.data['data']['user'] as Map<String, dynamic>;
-        final userId = userData['id'] as String;
-        final profile = userData['profile'];
-        final isComplete = profile != null ? (profile['isAssessmentCompleted'] ?? profile['assessmentCompleted'] ?? false) : false;
-        await TokenService.saveToken(token, userId, isComplete);
-        try {
-          await TokenService.saveUserCache(UserModel.fromJson(userData));
-        } catch (e) {
-          // ignore cache error
-        }
-        return isComplete;
-      } else {
-        throw Exception(response.data['message'] ?? 'Login failed');
-      }
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Network error');
     }
   }
 
+  Future<bool> login(String email, String password) async {
+    try {
+      final AuthResponse response = await _client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+
+      final session = response.session;
+      final user = response.user;
+      if (session == null || user == null) {
+        throw Exception('Đăng nhập thất bại: Không tìm thấy phiên làm việc.');
+      }
+
+      final token = session.accessToken;
+      final userId = user.id;
+
+      bool isComplete = false;
+      try {
+        await TokenService.saveToken(token, userId, false);
+        UserModel userModel;
+        try {
+          userModel = await UserRepository().getCurrentUser();
+        } catch (_) {
+          userModel = await UserRepository().getUserDetails(userId);
+        }
+        isComplete = userModel.profile?.isAssessmentCompleted ?? false;
+        await TokenService.saveUserCache(userModel);
+      } catch (_) {
+        isComplete = TokenService.isAssessmentCompleted();
+      }
+
+      await TokenService.saveToken(token, userId, isComplete);
+      return isComplete;
+    } on AuthException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
 
   Future<bool> loginWithGoogle(String idToken) async {
     try {
-      final response = await apiClient.post(
-        '/auth/google',
-        data: {'idToken': idToken},
+      final AuthResponse response = await _client.auth.signInWithIdToken(
+        provider: OAuthProvider.google,
+        idToken: idToken,
       );
 
-      if (response.data['success'] == true) {
-        final token = response.data['data']['token'];
-        final userData = response.data['data']['user'] as Map<String, dynamic>;
-        final userId = userData['id'] as String;
-        final profile = userData['profile'];
-        final isComplete = profile != null ? (profile['isAssessmentCompleted'] ?? profile['assessmentCompleted'] ?? false) : false;
-        await TokenService.saveToken(token, userId, isComplete);
-        try {
-          await TokenService.saveUserCache(UserModel.fromJson(userData));
-        } catch (e) {
-          // ignore cache error
-        }
-        return isComplete;
-      } else {
-        throw Exception(response.data['message'] ?? 'Google login failed');
+      final session = response.session;
+      final user = response.user;
+      if (session == null || user == null) {
+        throw Exception('Đăng nhập Google thất bại: Không nhận được phiên làm việc.');
       }
-    } on DioException catch (e) {
-      final msg = e.response?.data is Map ? e.response?.data['message'] : null;
-      throw Exception(msg ?? e.message ?? 'Lỗi kết nối máy chủ backend');
+
+      final token = session.accessToken;
+      final userId = user.id;
+
+      bool isComplete = false;
+      try {
+        await TokenService.saveToken(token, userId, false);
+        UserModel userModel;
+        try {
+          userModel = await UserRepository().getCurrentUser();
+        } catch (_) {
+          userModel = await UserRepository().getUserDetails(userId);
+        }
+        isComplete = userModel.profile?.isAssessmentCompleted ?? false;
+        await TokenService.saveUserCache(userModel);
+      } catch (_) {
+        isComplete = TokenService.isAssessmentCompleted();
+      }
+
+      await TokenService.saveToken(token, userId, isComplete);
+      return isComplete;
+    } on AuthException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
   }
 
-  Future<bool> register(String email, String password, String fullName) async {
+  Future<RegisterResult> register(String email, String password, String fullName) async {
     try {
-      final response = await apiClient.post(
-        '/auth/register',
-        data: {
-          'email': email,
-          'password': password,
-          'fullName': fullName,
-        },
+      final AuthResponse response = await _client.auth.signUp(
+        email: email,
+        password: password,
+        data: {'full_name': fullName},
       );
 
-      if (response.data['success'] == true) {
-        final token = response.data['data']['token'];
-        final userData = response.data['data']['user'] as Map<String, dynamic>;
-        final userId = userData['id'] as String;
-        final profile = userData['profile'];
-        final isComplete = profile != null ? (profile['isAssessmentCompleted'] ?? profile['assessmentCompleted'] ?? false) : false;
-        await TokenService.saveToken(token, userId, isComplete);
-        try {
-          await TokenService.saveUserCache(UserModel.fromJson(userData));
-        } catch (e) {
-          // ignore cache error
-        }
-        return isComplete;
-      } else {
-        throw Exception(response.data['message'] ?? 'Registration failed');
+      final user = response.user;
+      if (user == null) {
+        throw Exception('Đăng ký không thành công. Vui lòng kiểm tra lại thông tin.');
       }
-    } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Network error');
+
+      final session = response.session;
+      final bool requiresConfirmation = session == null || user.emailConfirmedAt == null;
+
+      bool isComplete = false;
+      if (session != null) {
+        final token = session.accessToken;
+        final userId = user.id;
+        try {
+          await TokenService.saveToken(token, userId, false);
+          UserModel userModel;
+          try {
+            userModel = await UserRepository().getCurrentUser();
+          } catch (_) {
+            userModel = await UserRepository().getUserDetails(userId);
+          }
+          isComplete = userModel.profile?.isAssessmentCompleted ?? false;
+          await TokenService.saveUserCache(userModel);
+        } catch (_) {
+          isComplete = TokenService.isAssessmentCompleted();
+        }
+        await TokenService.saveToken(token, userId, isComplete);
+      }
+
+      return RegisterResult(
+        requiresEmailConfirmation: requiresConfirmation,
+        isProfileComplete: isComplete,
+      );
+    } on AuthException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<bool> verifyEmailOtp(String email, String token) async {
+    try {
+      final AuthResponse response = await _client.auth.verifyOTP(
+        email: email.trim(),
+        token: token.trim(),
+        type: OtpType.signup,
+      );
+
+      final session = response.session;
+      final user = response.user;
+      if (session == null || user == null) {
+        throw Exception('Xác thực mã không thành công hoặc phiên làm việc không tồn tại.');
+      }
+
+      final accessToken = session.accessToken;
+      final userId = user.id;
+      bool isComplete = false;
+      try {
+        await TokenService.saveToken(accessToken, userId, false);
+        UserModel userModel;
+        try {
+          userModel = await UserRepository().getCurrentUser();
+        } catch (_) {
+          userModel = await UserRepository().getUserDetails(userId);
+        }
+        isComplete = userModel.profile?.isAssessmentCompleted ?? false;
+        await TokenService.saveUserCache(userModel);
+      } catch (_) {
+        isComplete = TokenService.isAssessmentCompleted();
+      }
+      await TokenService.saveToken(accessToken, userId, isComplete);
+      return isComplete;
+    } on AuthException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
+    }
+  }
+
+  Future<void> resendVerificationEmail(String email) async {
+    try {
+      await _client.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+      );
+    } on AuthException catch (e) {
+      throw Exception(e.message);
+    } catch (e) {
+      throw Exception(e.toString().replaceAll('Exception: ', ''));
     }
   }
 
   Future<void> logout() async {
+    try {
+      await _client.auth.signOut();
+    } catch (_) {}
     await TokenService.removeToken();
   }
 }

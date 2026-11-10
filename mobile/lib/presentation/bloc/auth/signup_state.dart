@@ -17,6 +17,14 @@ class SignupState extends Equatable {
   final bool isValidPassword;
   final bool doPasswordsMatch;
 
+  final bool requiresEmailConfirmation;
+  final bool isVerifyingOtp;
+  final String? otpErrorMessage;
+  final bool isOtpVerified;
+  final bool isProfileComplete;
+  final bool isResendingOtp;
+  final String? resendSuccessMessage;
+
   const SignupState({
     this.status = SignupStatus.initial,
     this.fullName = '',
@@ -30,6 +38,13 @@ class SignupState extends Equatable {
     this.isValidEmail = false,
     this.isValidPassword = false,
     this.doPasswordsMatch = false,
+    this.requiresEmailConfirmation = false,
+    this.isVerifyingOtp = false,
+    this.otpErrorMessage,
+    this.isOtpVerified = false,
+    this.isProfileComplete = false,
+    this.isResendingOtp = false,
+    this.resendSuccessMessage,
   });
 
   bool get isFormValid {
@@ -49,6 +64,13 @@ class SignupState extends Equatable {
     bool? isValidEmail,
     bool? isValidPassword,
     bool? doPasswordsMatch,
+    bool? requiresEmailConfirmation,
+    bool? isVerifyingOtp,
+    String? otpErrorMessage,
+    bool? isOtpVerified,
+    bool? isProfileComplete,
+    bool? isResendingOtp,
+    String? resendSuccessMessage,
   }) {
     return SignupState(
       status: status ?? this.status,
@@ -63,6 +85,13 @@ class SignupState extends Equatable {
       isValidEmail: isValidEmail ?? this.isValidEmail,
       isValidPassword: isValidPassword ?? this.isValidPassword,
       doPasswordsMatch: doPasswordsMatch ?? this.doPasswordsMatch,
+      requiresEmailConfirmation: requiresEmailConfirmation ?? this.requiresEmailConfirmation,
+      isVerifyingOtp: isVerifyingOtp ?? this.isVerifyingOtp,
+      otpErrorMessage: otpErrorMessage,
+      isOtpVerified: isOtpVerified ?? this.isOtpVerified,
+      isProfileComplete: isProfileComplete ?? this.isProfileComplete,
+      isResendingOtp: isResendingOtp ?? this.isResendingOtp,
+      resendSuccessMessage: resendSuccessMessage,
     );
   }
 
@@ -80,5 +109,12 @@ class SignupState extends Equatable {
     isValidEmail,
     isValidPassword,
     doPasswordsMatch,
+    requiresEmailConfirmation,
+    isVerifyingOtp,
+    otpErrorMessage,
+    isOtpVerified,
+    isProfileComplete,
+    isResendingOtp,
+    resendSuccessMessage,
   ];
 }

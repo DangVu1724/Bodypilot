@@ -27,7 +27,12 @@ class UserCubit extends Cubit<UserState> {
     }
 
     try {
-      final user = await _userRepository.getUserDetails(userId);
+      UserModel user;
+      try {
+        user = await _userRepository.getCurrentUser();
+      } catch (_) {
+        user = await _userRepository.getUserDetails(userId);
+      }
       await TokenService.saveUserCache(user);
       if (user.profile != null) {
         await TokenService.setAssessmentCompleted(user.profile!.isAssessmentCompleted);
