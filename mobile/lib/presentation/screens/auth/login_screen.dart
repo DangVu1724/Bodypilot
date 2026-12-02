@@ -2,25 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/presentation/bloc/auth/login_cubit.dart';
 import 'package:mobile/presentation/bloc/auth/login_state.dart';
-import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
-import 'package:mobile/presentation/bloc/food/food_cubit.dart';
-import 'package:mobile/presentation/bloc/meal/meal_cubit.dart';
-import 'package:mobile/presentation/bloc/notification/notification_cubit.dart';
-import 'package:mobile/presentation/bloc/step/step_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_cubit.dart';
-import 'package:mobile/presentation/bloc/workout/workout_diary_cubit.dart';
-import 'package:mobile/presentation/bloc/workout/workout_plan_cubit.dart';
 
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(create: (_) => LoginCubit(), child: const LoginView());
+    return BlocProvider(create: (_) => sl<LoginCubit>(), child: const LoginView());
   }
 }
 
@@ -33,27 +27,15 @@ class LoginView extends StatelessWidget {
       listenWhen: (previous, current) => previous.status != current.status,
       listener: (context, state) {
         if (state.status == LoginStatus.success) {
-          context.read<UserCubit>().fetchUserProfile();
-          context.read<CheckInCubit>().fetchCheckInStatus(force: true);
-          context.read<FoodCubit>().init();
-          context.read<WorkoutPlanCubit>().fetchPlansFull(forceRefresh: true);
-          context.read<NotificationCubit>().loadNotificationsForUser();
-          context.read<StepCubit>().init();
-
-          final now = DateTime.now();
-          final monday = now.subtract(Duration(days: now.weekday - 1));
-          final sunday = monday.add(const Duration(days: 6));
-          context.read<MealCubit>().fetchWeeklyEating(monday, sunday);
-          context.read<WorkoutDiaryCubit>().fetchWeeklyWorkouts(monday, sunday);
-
           if (state.isProfileComplete == true) {
             context.go(AppRoutes.home);
           } else {
+            context.read<UserCubit>().fetchUserProfile();
             context.go(AppRoutes.assessment);
           }
         } else if (state.status == LoginStatus.failure) {
-          final isOffline = (state.errorMessage ?? '').contains('kết nối mạng') || 
-                            (state.errorMessage ?? '').contains('Wifi/4G');
+          final isOffline =
+              (state.errorMessage ?? '').contains('kết nối mạng') || (state.errorMessage ?? '').contains('Wifi/4G');
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -93,10 +75,7 @@ class LoginView extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           state.errorMessage ?? 'Đăng nhập thất bại. Vui lòng thử lại.',
-                          style: GoogleFonts.plusJakartaSans(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 12,
-                          ),
+                          style: GoogleFonts.plusJakartaSans(color: Colors.white.withValues(alpha: 0.85), fontSize: 12),
                         ),
                       ],
                     ),
@@ -137,12 +116,7 @@ class LoginView extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: ClipOval(
-                          child: Image.asset(
-                            'assets/images/logo.png',
-                            fit: BoxFit.cover,
-                          ),
-                        ),
+                        child: ClipOval(child: Image.asset('assets/images/logo.png', fit: BoxFit.cover)),
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -263,7 +237,8 @@ class LoginView extends StatelessWidget {
                     ),
                     const SizedBox(height: 16),
 
-                    if (state.errorMessage != null && (state.errorMessage!.contains('kết nối mạng') || state.errorMessage!.contains('Wifi/4G'))) ...[
+                    if (state.errorMessage != null &&
+                        (state.errorMessage!.contains('kết nối mạng') || state.errorMessage!.contains('Wifi/4G'))) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(

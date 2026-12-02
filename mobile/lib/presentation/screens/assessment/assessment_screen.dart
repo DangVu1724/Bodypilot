@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/presentation/bloc/assessment/assessment_cubit.dart';
@@ -48,7 +49,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => AssessmentCubit(),
+      create: (_) => sl<AssessmentCubit>(),
       child: BlocListener<AssessmentCubit, AssessmentState>(
         listener: (context, state) {
           if (state.status == AssessmentStatus.success) {

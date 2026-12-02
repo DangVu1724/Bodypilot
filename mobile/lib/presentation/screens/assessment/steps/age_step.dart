@@ -93,8 +93,8 @@ class _AgeStepState extends State<AgeStep> {
                               final scale = diff == 0
                                   ? 1.0
                                   : diff == 1
-                                      ? 0.75
-                                      : 0.55;
+                                  ? 0.75
+                                  : 0.55;
 
                               return Center(
                                 child: AnimatedScale(

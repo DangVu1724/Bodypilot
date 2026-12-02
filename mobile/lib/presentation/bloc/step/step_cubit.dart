@@ -8,10 +8,10 @@ import 'step_state.dart';
 class StepCubit extends Cubit<StepState> with WidgetsBindingObserver {
   final StepTrackerService _stepTrackerService = StepTrackerService();
   int _lastSyncedSteps = -1;
+  bool _isTrackerInitialized = false;
 
   StepCubit() : super(const StepState()) {
     WidgetsBinding.instance.addObserver(this);
-    init();
   }
 
   @override
@@ -48,6 +48,9 @@ class StepCubit extends Cubit<StepState> with WidgetsBindingObserver {
       }
       fetchStepHistory();
     }
+
+    if (_isTrackerInitialized) return;
+    _isTrackerInitialized = true;
 
     _stepTrackerService.initStepTracker(
       onStepCountUpdated: (todaySteps) {
@@ -93,6 +96,45 @@ class StepCubit extends Cubit<StepState> with WidgetsBindingObserver {
     emit(state.copyWith(isLoadingHistory: true));
     final history = await stepRepository.getStepHistory(userId);
     emit(state.copyWith(history: history, isLoadingHistory: false));
+  }
+
+  Future<Map<String, dynamic>> getLast7DaysWorkoutStats() async {
+    try {
+      final userId = TokenService.getUserId();
+      if (userId == null || userId.isEmpty) {
+        return {'stepCount': 0, 'caloriesBurned': 0, 'activeMinutes': 0};
+      }
+
+      final now = DateTime.now();
+      final startDate = now.subtract(const Duration(days: 6));
+      final history = await stepRepository.getStepHistory(
+        userId,
+        startDate: startDate,
+        endDate: now,
+      );
+
+      int total7DaySteps = 0;
+      double total7DayCal = 0.0;
+
+      for (final item in history) {
+        total7DaySteps += item.stepCount;
+        total7DayCal += item.caloriesBurned;
+      }
+
+      if (total7DaySteps == 0 && state.steps > 0) {
+        total7DaySteps = state.steps;
+        total7DayCal = state.steps * 0.04;
+      }
+
+      final activeMinutes = (total7DaySteps / 200).round();
+      return {
+        'stepCount': total7DaySteps,
+        'caloriesBurned': total7DayCal.round(),
+        'activeMinutes': activeMinutes,
+      };
+    } catch (_) {
+      return {'stepCount': 0, 'caloriesBurned': 0, 'activeMinutes': 0};
+    }
   }
 
   void updateUserWeight(double weight) {

@@ -1,10 +1,12 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile/core/di/injection_container.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:go_router/go_router.dart';
 import 'package:mobile/presentation/bloc/onboarding/onboarding_cubit.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -26,7 +28,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => OnboardingCubit(),
+      create: (_) => sl<OnboardingCubit>(),
       child: BlocListener<OnboardingCubit, int>(
         listener: (context, state) {
           if (_pageController.hasClients) {
@@ -102,10 +104,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               ),
                               child: Text(
                                 'Bỏ qua',
-                                style: AppTheme.headlineStyle.copyWith(
-                                  fontSize: 14,
-                                  color: Colors.white,
-                                ),
+                                style: AppTheme.headlineStyle.copyWith(fontSize: 14, color: Colors.white),
                               ),
                             ),
                           ),
@@ -159,10 +158,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                           children: [
                                             Text(
                                               OnboardingCubit.pages[currentPage].title,
-                                              style: AppTheme.headlineStyle.copyWith(
-                                                fontSize: 22,
-                                                color: Colors.white,
-                                              ),
+                                              style: AppTheme.headlineStyle.copyWith(fontSize: 22, color: Colors.white),
                                               textAlign: TextAlign.center,
                                             ),
                                             const SizedBox(height: 12),
@@ -197,9 +193,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                           ),
                                           child: Text(
                                             'Bắt đầu ngay',
-                                            style: AppTheme.headlineStyle.copyWith(
-                                              fontSize: 16,
-                                            ),
+                                            style: AppTheme.headlineStyle.copyWith(fontSize: 16),
                                           ),
                                         ),
                                       ),

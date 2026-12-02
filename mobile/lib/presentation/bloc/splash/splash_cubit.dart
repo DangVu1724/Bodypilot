@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'package:mobile/presentation/bloc/user/user_cubit.dart';
+import 'package:mobile/presentation/bloc/user/user_state.dart';
 
 enum SplashStatus { loading, authenticated, needsAssessment, unauthenticated, error }
 
@@ -42,7 +43,10 @@ class SplashCubit extends Cubit<SplashStatus> {
         return;
       }
 
-      if (TokenService.isAssessmentCompleted()) {
+      final user = (userCubit.state is UserLoaded) ? (userCubit.state as UserLoaded).user : null;
+      final isAssessmentCompleted = user?.profile?.isAssessmentCompleted ?? false;
+
+      if (isAssessmentCompleted) {
         emit(SplashStatus.authenticated);
       } else {
         emit(SplashStatus.needsAssessment);

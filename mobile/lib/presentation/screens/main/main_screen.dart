@@ -1,5 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
+import 'package:mobile/presentation/bloc/food/food_cubit.dart';
+import 'package:mobile/presentation/bloc/meal/meal_cubit.dart';
+import 'package:mobile/presentation/bloc/notification/notification_cubit.dart';
+import 'package:mobile/presentation/bloc/step/step_cubit.dart';
+import 'package:mobile/presentation/bloc/user/user_cubit.dart';
+import 'package:mobile/presentation/bloc/user/user_state.dart';
+import 'package:mobile/presentation/bloc/workout/exercise_cubit.dart';
+import 'package:mobile/presentation/bloc/workout/workout_category_cubit.dart';
+import 'package:mobile/presentation/bloc/workout/workout_diary_cubit.dart';
+import 'package:mobile/presentation/bloc/workout/workout_plan_cubit.dart';
 
 import 'package:mobile/presentation/screens/home/home_screen.dart';
 import 'package:mobile/presentation/screens/meal/meal_screen.dart';
@@ -24,10 +36,56 @@ class _MainScreenState extends State<MainScreen> {
   ];
 
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final Set<int> _loadedTabs = {0};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeData();
+  }
+
+  ///Chỉ nạp dữ liệu cần thiết ngay cho màn hình Home 
+  void _loadHomeData() {
+    final userCubit = context.read<UserCubit>();
+    if (userCubit.state is! UserLoaded) {
+      userCubit.fetchUserProfile();
+    }
+
+    context.read<CheckInCubit>().fetchCheckInStatus();
+    context.read<NotificationCubit>().loadNotificationsForUser();
+    context.read<StepCubit>().init();
+
+    final now = DateTime.now();
+    final monday = now.subtract(Duration(days: now.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    context.read<MealCubit>().fetchWeeklyEating(monday, sunday);
+    context.read<WorkoutDiaryCubit>().fetchWeeklyWorkouts(monday, sunday);
+
+    //Sau khi Home dựng xong khung hình đầu, mới tải phần danh sách phía dưới màn hình
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
+        context.read<WorkoutPlanCubit>().fetchPlansFull();
+        context.read<FoodCubit>().init();
+      });
+    });
+  }
+  void _loadTabDataIfNeeded(int index) {
+    if (_loadedTabs.contains(index)) return;
+    _loadedTabs.add(index);
+
+    if (index == 2) {
+      // Tab Workout: chỉ tải danh sách bài tập & danh mục khi người dùng mở tab Tập luyện
+      context.read<ExerciseCubit>().fetchStrengthExercises();
+      context.read<WorkoutCategoryCubit>().fetchCategories();
+    }
+  }
 
   void _onItemTapped(int index) {
     if (_selectedIndex == index) return;
-    
+
+    _loadTabDataIfNeeded(index);
+
     setState(() {
       _selectedIndex = index;
     });

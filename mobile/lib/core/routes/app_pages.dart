@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/routes/app_routes.dart';
-import 'package:mobile/data/repositories/food_repository.dart';
 import 'package:mobile/presentation/bloc/chat/chatbot_cubit.dart';
 import 'package:mobile/presentation/bloc/food_list/food_list_cubit.dart';
 import 'package:mobile/presentation/screens/assessment/assessment_screen.dart';
@@ -77,14 +77,14 @@ class AppPages {
         builder: (context, state) {
           final type = state.extra is String ? state.extra as String : 'DISH';
           return BlocProvider(
-            create: (context) => FoodListCubit(foodRepository),
+            create: (_) => sl<FoodListCubit>(),
             child: FoodListScreen(type: type),
           );
         },
       ),
       GoRoute(
         path: AppRoutes.aiChat,
-        builder: (context, state) => BlocProvider(create: (context) => ChatbotCubit(), child: const AiChatScreen()),
+        builder: (context, state) => BlocProvider(create: (_) => sl<ChatbotCubit>(), child: const AiChatScreen()),
       ),
       GoRoute(path: AppRoutes.stepDetail, builder: (context, state) => const StepDetailScreen()),
     ],
