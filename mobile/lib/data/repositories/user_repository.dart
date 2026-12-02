@@ -9,7 +9,6 @@ import 'package:core_shared/models/injury_model.dart';
 import 'package:core_shared/models/user_model.dart';
 import 'package:dio/dio.dart';
 import 'package:mobile/core/network/api_client.dart';
-import 'package:mobile/data/services/token_service.dart';
 
 class UserRepository {
   Future<UserModel> getCurrentUser() async {
@@ -83,9 +82,7 @@ class UserRepository {
     try {
       final response = await apiClient.post('/users/$userId/assessment', data: data);
 
-      if (response.data['success'] == true) {
-        await TokenService.setAssessmentCompleted(true);
-      } else {
+      if (response.data['success'] != true) {
         throw Exception(response.data['message'] ?? 'Failed to submit assessment');
       }
     } on DioException catch (e) {

@@ -4,7 +4,7 @@ import 'package:core_shared/models/workout_plan_model.dart';
 import 'package:core_shared/models/workout_session_model.dart';
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
-import 'package:mobile/data/local/sqlite/workout_database_helper.dart';
+import 'package:mobile/data/local/drift/app_database.dart';
 
 import '../../core/network/api_client.dart';
 
@@ -24,7 +24,7 @@ class WorkoutRepository {
     // Local-First SQLite Check
     if (!forceRefresh) {
       try {
-        final localPlans = await WorkoutDatabaseHelper.instance.getPlansOffline(goal: goal);
+        final localPlans = await AppDatabase.instance.workoutDao.getPlansOffline(goal: goal);
         if (localPlans.isNotEmpty) {
           _logger.i('⚡ [Local-First] Served ${localPlans.length} workout plans from SQLite.');
           _plansCache[cacheKey] = localPlans;
@@ -47,7 +47,7 @@ class WorkoutRepository {
       _plansCache[cacheKey] = plans;
 
       try {
-        await WorkoutDatabaseHelper.instance.insertPlans(plans);
+        await AppDatabase.instance.workoutDao.insertPlans(plans);
       } catch (dbError) {
         _logger.e('Failed to cache workout plans in SQLite: $dbError');
       }
@@ -66,14 +66,14 @@ class WorkoutRepository {
       final response = await apiClient.get('/workout-plans', queryParameters: queryParams);
       final List<dynamic> data = response.data as List<dynamic>;
       final plans = data.map((e) => WorkoutPlanModel.fromJson(e as Map<String, dynamic>)).toList();
-      await WorkoutDatabaseHelper.instance.insertPlans(plans);
+      await AppDatabase.instance.workoutDao.insertPlans(plans);
     } catch (_) {}
   }
 
   Future<List<WorkoutPlanModel>> getAllPlansFull({bool forceRefresh = false}) async {
     if (!forceRefresh) {
       try {
-        final localPlans = await WorkoutDatabaseHelper.instance.getPlansOffline();
+        final localPlans = await AppDatabase.instance.workoutDao.getPlansOffline();
         if (localPlans.isNotEmpty) {
           _logger.i('⚡ [Local-First] Served ${localPlans.length} full workout plans from SQLite.');
           _refreshFullPlansInBackground();
@@ -90,7 +90,7 @@ class WorkoutRepository {
       final plans = data.map((e) => WorkoutPlanModel.fromJson(e as Map<String, dynamic>)).toList();
 
       try {
-        await WorkoutDatabaseHelper.instance.insertPlans(plans);
+        await AppDatabase.instance.workoutDao.insertPlans(plans);
       } catch (dbError) {
         _logger.e('Failed to cache full workout plans in SQLite: $dbError');
       }
@@ -107,7 +107,7 @@ class WorkoutRepository {
       final response = await apiClient.get('/workout-plans/full');
       final List<dynamic> data = response.data as List<dynamic>;
       final plans = data.map((e) => WorkoutPlanModel.fromJson(e as Map<String, dynamic>)).toList();
-      await WorkoutDatabaseHelper.instance.insertPlans(plans);
+      await AppDatabase.instance.workoutDao.insertPlans(plans);
     } catch (_) {}
   }
 
@@ -176,7 +176,7 @@ class WorkoutRepository {
 
     if (!forceRefresh) {
       try {
-        final localExercises = await WorkoutDatabaseHelper.instance.searchExercisesOffline(
+        final localExercises = await AppDatabase.instance.workoutDao.searchExercisesOffline(
           trimmedQuery,
           bodyPartId: bodyPartId,
           categoryId: categoryId,
@@ -246,7 +246,7 @@ class WorkoutRepository {
       );
 
       try {
-        await WorkoutDatabaseHelper.instance.insertExercises(paginated.content);
+        await AppDatabase.instance.workoutDao.insertExercises(paginated.content);
       } catch (dbError) {
         _logger.e('Failed to cache exercises in SQLite: $dbError');
       }
@@ -284,7 +284,7 @@ class WorkoutRepository {
         dataMap,
         (json) => ExerciseModel.fromJson(json),
       );
-      await WorkoutDatabaseHelper.instance.insertExercises(paginated.content);
+      await AppDatabase.instance.workoutDao.insertExercises(paginated.content);
       _logger.d('🔄 [Background Revalidate] Refreshed ${paginated.content.length} exercises in SQLite');
     } catch (_) {}
   }
@@ -317,7 +317,7 @@ class WorkoutRepository {
 
         if (paginated.content.isEmpty) break;
 
-        await WorkoutDatabaseHelper.instance.insertExercises(paginated.content);
+        await AppDatabase.instance.workoutDao.insertExercises(paginated.content);
         _logger.d(
           '📦 [BatchedExerciseSync] Batch ${page + 1}/$maxBatches inserted (${paginated.content.length} exercises)',
         );

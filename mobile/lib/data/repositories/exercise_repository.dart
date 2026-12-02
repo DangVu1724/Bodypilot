@@ -2,7 +2,7 @@ import 'package:core_shared/models/exercise_model.dart';
 import 'package:core_shared/models/paginated_response.dart';
 import 'package:core_shared/models/workout_category_model.dart';
 import 'package:logger/logger.dart';
-import 'package:mobile/data/local/sqlite/workout_database_helper.dart';
+import 'package:mobile/data/local/drift/app_database.dart';
 import '../../core/network/api_client.dart';
 
 final _logger = Logger();
@@ -34,7 +34,7 @@ class ExerciseRepository {
     // 2. Tìm kiếm trong SQLite cục bộ (Local-First)
     if (!forceRefresh && categoryCode == null && muscleCode == null && bodyPartCode == null) {
       try {
-        final localExercises = await WorkoutDatabaseHelper.instance.searchExercisesOffline(
+        final localExercises = await AppDatabase.instance.workoutDao.searchExercisesOffline(
           trimmedName,
           categoryId: categoryId,
           limit: size < 50 ? 50 : size,
@@ -93,7 +93,7 @@ class ExerciseRepository {
 
       // Lưu kết quả vào SQLite
       try {
-        await WorkoutDatabaseHelper.instance.insertExercises(paginated.content);
+        await AppDatabase.instance.workoutDao.insertExercises(paginated.content);
       } catch (dbError) {
         _logger.e('Lỗi lưu bài tập vào SQLite: $dbError');
       }
@@ -128,7 +128,7 @@ class ExerciseRepository {
         response.data as Map<String, dynamic>,
         (json) => ExerciseModel.fromJson(json as Map<String, dynamic>),
       );
-      await WorkoutDatabaseHelper.instance.insertExercises(paginated.content);
+      await AppDatabase.instance.workoutDao.insertExercises(paginated.content);
     } catch (_) {}
   }
 

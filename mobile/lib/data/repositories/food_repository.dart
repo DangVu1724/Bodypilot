@@ -4,7 +4,7 @@ import 'package:core_shared/models/paginated_response.dart';
 import 'package:dio/dio.dart';
 import 'package:logger/logger.dart';
 import 'package:mobile/core/network/api_client.dart';
-import 'package:mobile/data/local/sqlite/food_database_helper.dart';
+import 'package:mobile/data/local/drift/app_database.dart';
 
 final _logger = Logger();
 
@@ -25,7 +25,10 @@ class FoodRepository {
     final trimmedQuery = query.trim();
 
     // Kiểm tra ký tự đặc biệt
-    if (trimmedQuery.isNotEmpty && RegExp(r'^[^a-zA-Z0-9àáâãèéêìíòóôõùúăđĩũơưăạảấầẩẫậắằẳẵặẹẻẽềềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ\s]+$').hasMatch(trimmedQuery)) {
+    if (trimmedQuery.isNotEmpty &&
+        RegExp(
+          r'^[^a-zA-Z0-9àáâãèéêìíòóôõùúăđĩũơưăạảấầẩẫậắằẳẵặẹẻẽềềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ\s]+$',
+        ).hasMatch(trimmedQuery)) {
       return PaginatedResponse<FoodModel>(
         content: [],
         pageNumber: page,
@@ -46,7 +49,7 @@ class FoodRepository {
     // 2. Tìm kiếm trong SQLite cục bộ (Local-First)
     if (!forceRefresh) {
       try {
-        final localFoods = await FoodDatabaseHelper.instance.searchFoodsOffline(
+        final localFoods = await AppDatabase.instance.foodDao.searchFoodsOffline(
           trimmedQuery,
           categoryId: categoryId,
           type: type,
@@ -104,7 +107,7 @@ class FoodRepository {
 
       // Lưu kết quả vào SQLite
       try {
-        await FoodDatabaseHelper.instance.insertFoods(paginated.content);
+        await AppDatabase.instance.foodDao.insertFoods(paginated.content);
       } catch (dbError) {
         _logger.e('Lỗi lưu món ăn vào SQLite: $dbError');
       }
@@ -132,7 +135,7 @@ class FoodRepository {
         response.data['data'] as Map<String, dynamic>,
         (json) => FoodModel.fromJson(json),
       );
-      await FoodDatabaseHelper.instance.insertFoods(paginated.content);
+      await AppDatabase.instance.foodDao.insertFoods(paginated.content);
     } catch (_) {}
   }
 
@@ -155,7 +158,7 @@ class FoodRepository {
 
         if (paginated.content.isEmpty) break;
 
-        await FoodDatabaseHelper.instance.insertFoods(paginated.content);
+        await AppDatabase.instance.foodDao.insertFoods(paginated.content);
 
         if (paginated.last) break;
 
@@ -172,7 +175,7 @@ class FoodRepository {
   /// Lấy chi tiết món ăn (Ưu tiên SQLite -> Backend API)
   Future<FoodModel> getFoodDetails(String foodId) async {
     try {
-      final localFoods = await FoodDatabaseHelper.instance.searchFoodsOffline('');
+      final localFoods = await AppDatabase.instance.foodDao.searchFoodsOffline('');
       for (final food in localFoods) {
         if (food.id == foodId) return food;
       }
@@ -183,7 +186,7 @@ class FoodRepository {
       final food = FoodModel.fromJson(response.data['data'] as Map<String, dynamic>);
 
       try {
-        await FoodDatabaseHelper.instance.insertFoods([food]);
+        await AppDatabase.instance.foodDao.insertFoods([food]);
       } catch (_) {}
 
       return food;
@@ -196,7 +199,7 @@ class FoodRepository {
   Future<List<FoodCategoryModel>> getFoodCategories({bool forceRefresh = false}) async {
     if (!forceRefresh) {
       try {
-        final localCategories = await FoodDatabaseHelper.instance.getCategoriesOffline();
+        final localCategories = await AppDatabase.instance.foodDao.getCategoriesOffline();
         if (localCategories.isNotEmpty) {
           _refreshCategoriesInBackground();
           return localCategories;
@@ -212,7 +215,7 @@ class FoodRepository {
       final categories = data.map((e) => FoodCategoryModel.fromJson(e as Map<String, dynamic>)).toList();
 
       try {
-        await FoodDatabaseHelper.instance.insertCategories(categories);
+        await AppDatabase.instance.foodDao.insertCategories(categories);
       } catch (_) {}
 
       return categories;
@@ -226,7 +229,7 @@ class FoodRepository {
       final response = await apiClient.get('/foods/categories');
       final List<dynamic> data = response.data['data'] as List<dynamic>;
       final categories = data.map((e) => FoodCategoryModel.fromJson(e as Map<String, dynamic>)).toList();
-      await FoodDatabaseHelper.instance.insertCategories(categories);
+      await AppDatabase.instance.foodDao.insertCategories(categories);
     } catch (_) {}
   }
 

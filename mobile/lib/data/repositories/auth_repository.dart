@@ -7,10 +7,7 @@ class RegisterResult {
   final bool requiresEmailConfirmation;
   final bool isProfileComplete;
 
-  RegisterResult({
-    required this.requiresEmailConfirmation,
-    this.isProfileComplete = false,
-  });
+  RegisterResult({required this.requiresEmailConfirmation, this.isProfileComplete = false});
 }
 
 class AuthRepository {
@@ -26,10 +23,7 @@ class AuthRepository {
 
   Future<bool> login(String email, String password) async {
     try {
-      final AuthResponse response = await _client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
+      final AuthResponse response = await _client.auth.signInWithPassword(email: email, password: password);
 
       final session = response.session;
       final user = response.user;
@@ -37,12 +31,11 @@ class AuthRepository {
         throw Exception('Đăng nhập thất bại: Không tìm thấy phiên làm việc.');
       }
 
-      final token = session.accessToken;
       final userId = user.id;
 
       bool isComplete = false;
       try {
-        await TokenService.saveToken(token, userId, false);
+        await TokenService.saveSession(userId);
         UserModel userModel;
         try {
           userModel = await UserRepository().getCurrentUser();
@@ -52,10 +45,9 @@ class AuthRepository {
         isComplete = userModel.profile?.isAssessmentCompleted ?? false;
         await TokenService.saveUserCache(userModel);
       } catch (_) {
-        isComplete = TokenService.isAssessmentCompleted();
+        isComplete = false;
       }
 
-      await TokenService.saveToken(token, userId, isComplete);
       return isComplete;
     } on AuthException catch (e) {
       throw Exception(e.message);
@@ -77,12 +69,11 @@ class AuthRepository {
         throw Exception('Đăng nhập Google thất bại: Không nhận được phiên làm việc.');
       }
 
-      final token = session.accessToken;
       final userId = user.id;
 
       bool isComplete = false;
       try {
-        await TokenService.saveToken(token, userId, false);
+        await TokenService.saveSession(userId);
         UserModel userModel;
         try {
           userModel = await UserRepository().getCurrentUser();
@@ -92,10 +83,9 @@ class AuthRepository {
         isComplete = userModel.profile?.isAssessmentCompleted ?? false;
         await TokenService.saveUserCache(userModel);
       } catch (_) {
-        isComplete = TokenService.isAssessmentCompleted();
+        isComplete = false;
       }
 
-      await TokenService.saveToken(token, userId, isComplete);
       return isComplete;
     } on AuthException catch (e) {
       throw Exception(e.message);
@@ -122,10 +112,9 @@ class AuthRepository {
 
       bool isComplete = false;
       if (session != null) {
-        final token = session.accessToken;
         final userId = user.id;
         try {
-          await TokenService.saveToken(token, userId, false);
+          await TokenService.saveSession(userId);
           UserModel userModel;
           try {
             userModel = await UserRepository().getCurrentUser();
@@ -135,15 +124,11 @@ class AuthRepository {
           isComplete = userModel.profile?.isAssessmentCompleted ?? false;
           await TokenService.saveUserCache(userModel);
         } catch (_) {
-          isComplete = TokenService.isAssessmentCompleted();
+          isComplete = false;
         }
-        await TokenService.saveToken(token, userId, isComplete);
       }
 
-      return RegisterResult(
-        requiresEmailConfirmation: requiresConfirmation,
-        isProfileComplete: isComplete,
-      );
+      return RegisterResult(requiresEmailConfirmation: requiresConfirmation, isProfileComplete: isComplete);
     } on AuthException catch (e) {
       throw Exception(e.message);
     } catch (e) {
@@ -165,11 +150,10 @@ class AuthRepository {
         throw Exception('Xác thực mã không thành công hoặc phiên làm việc không tồn tại.');
       }
 
-      final accessToken = session.accessToken;
       final userId = user.id;
       bool isComplete = false;
       try {
-        await TokenService.saveToken(accessToken, userId, false);
+        await TokenService.saveSession(userId);
         UserModel userModel;
         try {
           userModel = await UserRepository().getCurrentUser();
@@ -179,9 +163,8 @@ class AuthRepository {
         isComplete = userModel.profile?.isAssessmentCompleted ?? false;
         await TokenService.saveUserCache(userModel);
       } catch (_) {
-        isComplete = TokenService.isAssessmentCompleted();
+        isComplete = false;
       }
-      await TokenService.saveToken(accessToken, userId, isComplete);
       return isComplete;
     } on AuthException catch (e) {
       throw Exception(e.message);
@@ -192,10 +175,7 @@ class AuthRepository {
 
   Future<void> resendVerificationEmail(String email) async {
     try {
-      await _client.auth.resend(
-        type: OtpType.signup,
-        email: email.trim(),
-      );
+      await _client.auth.resend(type: OtpType.signup, email: email.trim());
     } on AuthException catch (e) {
       throw Exception(e.message);
     } catch (e) {
