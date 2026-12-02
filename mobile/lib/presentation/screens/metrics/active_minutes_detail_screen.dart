@@ -1,62 +1,36 @@
 import 'package:core_shared/models/daily_workout_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/workout_diary_repository.dart';
-
-import 'widgets/custom_metric_charts.dart';
+import 'package:mobile/presentation/bloc/metrics/metrics_detail_cubit.dart';
 import 'package:mobile/presentation/widgets/error_fallback_card.dart';
 
-class ActiveMinutesDetailScreen extends StatefulWidget {
+import 'widgets/custom_metric_charts.dart';
+
+class ActiveMinutesDetailScreen extends StatelessWidget {
   const ActiveMinutesDetailScreen({super.key});
 
   @override
-  State<ActiveMinutesDetailScreen> createState() => _ActiveMinutesDetailScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<MetricsDetailCubit>(param1: MetricsDataSource.workoutsOnly)..fetchData(),
+      child: const _ActiveMinutesDetailView(),
+    );
+  }
 }
 
-class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
-  bool _isWeekly = true;
-  bool _isLoading = true;
-  String? _errorMessage;
+class _ActiveMinutesDetailView extends StatelessWidget {
+  const _ActiveMinutesDetailView();
 
-  List<DailyWorkoutModel> _workouts = [];
   final double _targetActiveMinutes = 45.0; // Target minutes per day
 
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final now = DateTime.now();
-    final daysToFetch = _isWeekly ? 7 : 30;
-    final startDate = now.subtract(Duration(days: daysToFetch - 1));
-
-    try {
-      final data = await workoutDiaryRepository.getDailyWorkoutRange(startDate, now);
-      setState(() {
-        _workouts = data;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Không thể tải dữ liệu: $e';
-      });
-    }
-  }
-
-  double _getActiveMinutesForDate(DateTime date) {
+  double _getActiveMinutesForDate(List<DailyWorkoutModel> workouts, DateTime date) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     double totalMin = 0.0;
 
-    for (final w in _workouts) {
+    for (final w in workouts) {
       if (DateFormat('yyyy-MM-dd').format(w.date) == dateStr) {
         for (final item in w.workoutItems) {
           if (item.isCompleted) {
@@ -70,11 +44,11 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
     return totalMin;
   }
 
-  List<DailyWorkoutItemModel> _getCompletedExercisesForDate(DateTime date) {
+  List<DailyWorkoutItemModel> _getCompletedExercisesForDate(List<DailyWorkoutModel> workouts, DateTime date) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     final List<DailyWorkoutItemModel> items = [];
 
-    for (final w in _workouts) {
+    for (final w in workouts) {
       if (DateFormat('yyyy-MM-dd').format(w.date) == dateStr) {
         for (final item in w.workoutItems) {
           if (item.isCompleted) {
@@ -87,9 +61,9 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
     return items;
   }
 
-  int _getWorkoutCountForRange() {
+  int _getWorkoutCountForRange(List<DailyWorkoutModel> workouts) {
     int count = 0;
-    for (final w in _workouts) {
+    for (final w in workouts) {
       if (w.workoutItems.any((item) => item.isCompleted)) {
         count++;
       }
@@ -99,7 +73,12 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final daysCount = _isWeekly ? 7 : 30;
+    final cubit = context.read<MetricsDetailCubit>();
+    final metricsState = context.watch<MetricsDetailCubit>().state;
+    final isWeekly = metricsState.isWeekly;
+    final workouts = metricsState.workouts;
+
+    final daysCount = isWeekly ? 7 : 30;
     final dates = List.generate(daysCount, (index) => DateTime.now().subtract(Duration(days: daysCount - 1 - index)));
 
     final List<double> minutesValues = [];
@@ -108,12 +87,12 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
     double maxActiveMinutes = 0;
 
     for (final date in dates) {
-      final m = _getActiveMinutesForDate(date);
+      final m = _getActiveMinutesForDate(workouts, date);
       minutesValues.add(m);
       totalActiveMinutes += m;
       if (m > maxActiveMinutes) maxActiveMinutes = m;
 
-      if (_isWeekly) {
+      if (isWeekly) {
         final weekday = date.weekday;
         chartLabels.add(weekday == 7 ? 'CN' : 'T${weekday + 1}');
       } else {
@@ -122,7 +101,7 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
     }
 
     final avgMinutes = totalActiveMinutes / daysCount;
-    final completedWorkouts = _getWorkoutCountForRange();
+    final completedWorkouts = _getWorkoutCountForRange(workouts);
 
     return Scaffold(
       body: Container(
@@ -170,24 +149,17 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (!_isWeekly) {
-                              setState(() {
-                                _isWeekly = true;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(true),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: _isWeekly ? Colors.white : Colors.transparent,
+                              color: isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '7 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: _isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -195,24 +167,17 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
                       ),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (_isWeekly) {
-                              setState(() {
-                                _isWeekly = false;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(false),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: !_isWeekly ? Colors.white : Colors.transparent,
+                              color: !isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '30 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: !_isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: !isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -224,16 +189,16 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
               ),
 
               Expanded(
-                child: _isLoading
+                child: metricsState.isLoading
                     ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
-                    : _errorMessage != null
-                        ? ErrorFallbackCard(
-                            title: 'Không thể tải thời gian vận động',
-                            message: _errorMessage!,
-                            onRetry: _fetchData,
-                          )
+                    : metricsState.errorMessage != null
+                    ? ErrorFallbackCard(
+                        title: 'Không thể tải thời gian vận động',
+                        message: metricsState.errorMessage!,
+                        onRetry: cubit.fetchData,
+                      )
                     : RefreshIndicator(
-                        onRefresh: _fetchData,
+                        onRefresh: cubit.fetchData,
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -311,8 +276,8 @@ class _ActiveMinutesDetailScreenState extends State<ActiveMinutesDetailScreen> {
                                 itemBuilder: (context, index) {
                                   final reverseIndex = dates.length - 1 - index;
                                   final date = dates[reverseIndex];
-                                  final m = _getActiveMinutesForDate(date);
-                                  final exercises = _getCompletedExercisesForDate(date);
+                                  final m = _getActiveMinutesForDate(workouts, date);
+                                  final exercises = _getCompletedExercisesForDate(workouts, date);
                                   final dateStr = DateFormat('dd/MM/yyyy').format(date);
                                   final dayName = date.weekday == 7 ? 'Chủ Nhật' : 'Thứ ${date.weekday + 1}';
 

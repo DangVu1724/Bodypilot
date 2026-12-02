@@ -25,4 +25,18 @@ class SmartSwapCubit extends Cubit<SmartSwapState> {
       }
     }
   }
+
+  Future<void> fetchExerciseCandidates(String exerciseId) async {
+    emit(SmartSwapLoading());
+    try {
+      final candidates = await _repository.getExerciseSwapCandidates(exerciseId: exerciseId);
+      if (!isClosed) {
+        emit(ExerciseSmartSwapLoaded(candidates));
+      }
+    } catch (e) {
+      if (!isClosed) {
+        emit(SmartSwapError(e.toString()));
+      }
+    }
+  }
 }

@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:logger/logger.dart';
 
 final _logger = Logger();
 
 class NetworkConnectivityService {
-  static final NetworkConnectivityService _instance =
-      NetworkConnectivityService._internal();
+  static final NetworkConnectivityService _instance = NetworkConnectivityService._internal();
   factory NetworkConnectivityService() => _instance;
   NetworkConnectivityService._internal();
 
@@ -38,7 +38,7 @@ class NetworkConnectivityService {
   Future<void> _checkInitialConnection() async {
     try {
       final results = await _connectivity.checkConnectivity();
-      final hasInterface = results.any((r) => r != ConnectivityResult.none); // check device có bật 4g 5g hay wifi k 
+      final hasInterface = results.any((r) => r != ConnectivityResult.none); // check device có bật 4g 5g hay wifi k
       if (!hasInterface) {
         _updateStatus(false);
       } else {
@@ -53,8 +53,7 @@ class NetworkConnectivityService {
 
   Future<bool> _pingInternet() async {
     try {
-      final result = await InternetAddress.lookup('google.com')
-          .timeout(const Duration(seconds: 4));
+      final result = await InternetAddress.lookup('google.com').timeout(const Duration(seconds: 4));
       return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
     } catch (_) {
       return false;
@@ -64,7 +63,7 @@ class NetworkConnectivityService {
   void _updateStatus(bool isConnected) {
     if (_isOnline != isConnected) {
       _isOnline = isConnected;
-      _logger.i('🌐 [NetworkConnectivityService] Status changed: isOnline = $isConnected');
+      _logger.i('[NetworkConnectivityService] Status changed: isOnline = $isConnected');
       _statusController.add(isConnected);
     }
   }

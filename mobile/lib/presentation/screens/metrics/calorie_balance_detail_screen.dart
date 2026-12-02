@@ -3,70 +3,39 @@ import 'package:core_shared/models/daily_workout_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/nutrition_diary_repository.dart';
-import 'package:mobile/data/repositories/workout_diary_repository.dart';
+import 'package:mobile/presentation/bloc/metrics/metrics_detail_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_state.dart';
-
-import 'widgets/custom_metric_charts.dart';
 import 'package:mobile/presentation/widgets/error_fallback_card.dart';
 
-class CalorieBalanceDetailScreen extends StatefulWidget {
+import 'widgets/custom_metric_charts.dart';
+
+class CalorieBalanceDetailScreen extends StatelessWidget {
   const CalorieBalanceDetailScreen({super.key});
 
   @override
-  State<CalorieBalanceDetailScreen> createState() => _CalorieBalanceDetailScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<MetricsDetailCubit>(param1: MetricsDataSource.both)..fetchData(),
+      child: const _CalorieBalanceDetailView(),
+    );
+  }
 }
 
-class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen> {
-  bool _isWeekly = true; // true: 7 days, false: 30 days
-  bool _isLoading = true;
-  String? _errorMessage;
+class _CalorieBalanceDetailView extends StatelessWidget {
+  const _CalorieBalanceDetailView();
 
-  List<DailyEatingModel> _eatings = [];
-  List<DailyWorkoutModel> _workouts = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final now = DateTime.now();
-    final daysToFetch = _isWeekly ? 7 : 30;
-    final startDate = now.subtract(Duration(days: daysToFetch - 1));
-
-    try {
-      final results = await Future.wait([
-        nutritionDiaryRepository.getDailyEatingRange(startDate, now),
-        workoutDiaryRepository.getDailyWorkoutRange(startDate, now),
-      ]);
-
-      setState(() {
-        _eatings = results[0] as List<DailyEatingModel>;
-        _workouts = results[1] as List<DailyWorkoutModel>;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Không thể tải dữ liệu: $e';
-      });
-    }
-  }
-
-  Map<String, double> _getDataForDate(DateTime date) {
+  Map<String, double> _getDataForDate(
+    List<DailyEatingModel> eatings,
+    List<DailyWorkoutModel> workouts,
+    DateTime date,
+  ) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
 
     double intake = 0.0;
-    for (final e in _eatings) {
+    for (final e in eatings) {
       if (DateFormat('yyyy-MM-dd').format(e.date) == dateStr) {
         intake = e.totalCaloriesEaten;
         break;
@@ -74,7 +43,7 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
     }
 
     double burned = 0.0;
-    for (final w in _workouts) {
+    for (final w in workouts) {
       if (DateFormat('yyyy-MM-dd').format(w.date) == dateStr) {
         burned = w.totalCaloriesBurned;
         break;
@@ -86,13 +55,19 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<MetricsDetailCubit>();
+    final metricsState = context.watch<MetricsDetailCubit>().state;
+    final isWeekly = metricsState.isWeekly;
+    final eatings = metricsState.eatings;
+    final workouts = metricsState.workouts;
+
     final userState = context.watch<UserCubit>().state;
     double targetCalories = 2000.0;
     if (userState is UserLoaded) {
       targetCalories = userState.user.metrics?.targetCalories ?? 2000.0;
     }
 
-    final daysCount = _isWeekly ? 7 : 30;
+    final daysCount = isWeekly ? 7 : 30;
     final dates = List.generate(daysCount, (index) => DateTime.now().subtract(Duration(days: daysCount - 1 - index)));
 
     final List<double> intakeValues = [];
@@ -103,14 +78,14 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
     double totalBurned = 0;
 
     for (final date in dates) {
-      final data = _getDataForDate(date);
+      final data = _getDataForDate(eatings, workouts, date);
       intakeValues.add(data['intake']!);
       burnedValues.add(data['burned']!);
 
       totalIntake += data['intake']!;
       totalBurned += data['burned']!;
 
-      if (_isWeekly) {
+      if (isWeekly) {
         // Thứ 2 -> CN hoặc viết tắt
         final weekday = date.weekday;
         chartLabels.add(weekday == 7 ? 'CN' : 'T${weekday + 1}');
@@ -170,24 +145,17 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (!_isWeekly) {
-                              setState(() {
-                                _isWeekly = true;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(true),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: _isWeekly ? Colors.white : Colors.transparent,
+                              color: isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '7 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: _isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -195,24 +163,17 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
                       ),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (_isWeekly) {
-                              setState(() {
-                                _isWeekly = false;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(false),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: !_isWeekly ? Colors.white : Colors.transparent,
+                              color: !isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '30 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: !_isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: !isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -224,16 +185,16 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
               ),
 
               Expanded(
-                child: _isLoading
+                child: metricsState.isLoading
                     ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
-                    : _errorMessage != null
+                    : metricsState.errorMessage != null
                         ? ErrorFallbackCard(
                             title: 'Không thể tải cân bằng calo',
-                            message: _errorMessage!,
-                            onRetry: _fetchData,
+                            message: metricsState.errorMessage!,
+                            onRetry: cubit.fetchData,
                           )
                     : RefreshIndicator(
-                        onRefresh: _fetchData,
+                        onRefresh: cubit.fetchData,
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -305,7 +266,7 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Xu hướng Calorie ${_isWeekly ? "Tuần" : "Tháng"}',
+                                      'Xu hướng Calorie ${isWeekly ? "Tuần" : "Tháng"}',
                                       style: AppTheme.semiboldStyle.copyWith(
                                         fontSize: 16,
                                         color: const Color(0xFF1E293B),
@@ -347,7 +308,7 @@ class _CalorieBalanceDetailScreenState extends State<CalorieBalanceDetailScreen>
                                   // Hiện thị ngày đảo ngược (từ mới nhất đến cũ nhất)
                                   final reverseIndex = dates.length - 1 - index;
                                   final date = dates[reverseIndex];
-                                  final data = _getDataForDate(date);
+                                  final data = _getDataForDate(eatings, workouts, date);
                                   final net = data['intake']! - data['burned']!;
                                   final dateStr = DateFormat('dd/MM/yyyy').format(date);
                                   final dayName = date.weekday == 7 ? 'Chủ Nhật' : 'Thứ ${date.weekday + 1}';

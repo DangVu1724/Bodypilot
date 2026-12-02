@@ -1,5 +1,7 @@
+import 'package:core_shared/models/exercise_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../data/repositories/exercise_repository.dart';
+import '../../../data/repositories/workout_repository.dart';
 import 'exercise_state.dart';
 
 class ExerciseCubit extends Cubit<ExerciseState> {
@@ -90,6 +92,35 @@ class ExerciseCubit extends Cubit<ExerciseState> {
         emit(currentState.copyWith(isLoadingMore: false));
       }
     }
+  }
+
+  Future<List<ExerciseModel>> searchExercisesQuick({
+    String query = '',
+    String? categoryId,
+  }) async {
+    try {
+      final response = await workoutRepository.searchExercises(
+        query,
+        categoryId: categoryId,
+        size: 100,
+      );
+      return response.content;
+    } catch (_) {
+      try {
+        final response = await _repository.searchExercises(
+          name: query.isNotEmpty ? query : null,
+          categoryId: categoryId,
+          size: 50,
+        );
+        return response.content;
+      } catch (_) {
+        return [];
+      }
+    }
+  }
+
+  Future<void> prefetchPopularCategories() async {
+    await _repository.prefetchPopularCategories();
   }
 
   void clear() {

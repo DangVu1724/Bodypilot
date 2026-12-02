@@ -29,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+  
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final checkInCubit = context.read<CheckInCubit>();

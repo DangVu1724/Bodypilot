@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/auth_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
 import 'package:mobile/presentation/bloc/food/food_cubit.dart';
@@ -709,14 +708,13 @@ class ProfileScreen extends StatelessWidget {
             margin: const EdgeInsets.only(right: 8),
             child: ElevatedButton(
               onPressed: () async {
-                context.read<UserCubit>().clear();
                 context.read<FoodCubit>().clear();
                 context.read<CheckInCubit>().reset();
                 context.read<MealCubit>().clear();
                 context.read<WorkoutDiaryCubit>().clear();
                 context.read<NotificationCubit>().clearAll();
 
-                await authRepository.logout();
+                await context.read<UserCubit>().logout();
                 if (context.mounted) {
                   context.go(AppRoutes.welcome);
                 }

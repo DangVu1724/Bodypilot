@@ -1,3 +1,4 @@
+import 'package:core_shared/models/allergy_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -5,11 +6,10 @@ import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'package:mobile/presentation/bloc/assessment/assessment_cubit.dart';
 import 'package:mobile/presentation/bloc/assessment/assessment_state.dart';
-import 'package:mobile/presentation/widgets/black_button_2.dart';
+import 'package:mobile/presentation/screens/assessment/steps/budget_step.dart';
 import 'package:mobile/presentation/screens/assessment/steps/diet_step.dart';
 import 'package:mobile/presentation/screens/assessment/steps/disliked_foods_step.dart';
-import 'package:mobile/presentation/screens/assessment/steps/budget_step.dart';
-import 'package:core_shared/models/allergy_model.dart';
+import 'package:mobile/presentation/widgets/black_button_2.dart';
 
 class MealPreferenceSurveyScreen extends StatefulWidget {
   final VoidCallback? onCompleted;
@@ -25,19 +25,13 @@ class _MealPreferenceSurveyScreenState extends State<MealPreferenceSurveyScreen>
 
   void nextPage(int stepCount) {
     if (currentIndex < stepCount - 1) {
-      _controller.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+      _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
     }
   }
 
   void previousPage() {
     if (currentIndex > 0) {
-      _controller.previousPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+      _controller.previousPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
     }
   }
 
@@ -56,10 +50,7 @@ class _MealPreferenceSurveyScreenState extends State<MealPreferenceSurveyScreen>
           if (state.status == AssessmentStatus.success) {
             TokenService.setMealSurveyCompleted(true);
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Đã cập nhật sở thích ăn uống thành công!'),
-                backgroundColor: Colors.green,
-              ),
+              const SnackBar(content: Text('Đã cập nhật sở thích ăn uống thành công!'), backgroundColor: Colors.green),
             );
             if (widget.onCompleted != null) {
               widget.onCompleted!();
@@ -134,10 +125,7 @@ class _MealPreferenceSurveyScreenState extends State<MealPreferenceSurveyScreen>
                         ),
                         child: Text(
                           '$currentIndex/${steps.length - 1}',
-                          style: AppTheme.semiboldStyle.copyWith(
-                            fontSize: 14,
-                            color: AppTheme.primary,
-                          ),
+                          style: AppTheme.semiboldStyle.copyWith(fontSize: 14, color: AppTheme.primary),
                         ),
                       ),
                   ],
@@ -167,23 +155,14 @@ class _MealPreferenceSurveyScreenState extends State<MealPreferenceSurveyScreen>
                           return AnimatedSwitcher(
                             duration: const Duration(milliseconds: 300),
                             transitionBuilder: (child, animation) {
-                              final slide = Tween(
-                                begin: const Offset(0.1, 0),
-                                end: Offset.zero,
-                              ).animate(animation);
+                              final slide = Tween(begin: const Offset(0.1, 0), end: Offset.zero).animate(animation);
 
                               return FadeTransition(
                                 opacity: animation,
-                                child: SlideTransition(
-                                  position: slide,
-                                  child: child,
-                                ),
+                                child: SlideTransition(position: slide, child: child),
                               );
                             },
-                            child: Container(
-                              key: ValueKey(index),
-                              child: steps[index],
-                            ),
+                            child: Container(key: ValueKey(index), child: steps[index]),
                           );
                         },
                       ),
@@ -217,15 +196,8 @@ class MealSurveyIntroStep extends StatelessWidget {
           const Spacer(),
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: AppTheme.primary.withOpacity(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.auto_awesome,
-              size: 80,
-              color: AppTheme.primary,
-            ),
+            decoration: BoxDecoration(color: AppTheme.primary.withOpacity(0.1), shape: BoxShape.circle),
+            child: const Icon(Icons.auto_awesome, size: 80, color: AppTheme.primary),
           ),
           const SizedBox(height: 32),
           ShaderMask(
@@ -243,11 +215,7 @@ class MealSurveyIntroStep extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'Hãy dành 1 phút để chia sẻ sở thích ăn uống của bạn. AI của BodyPilot sẽ thiết kế thực đơn khoa học, lành mạnh và phù hợp nhất với bạn.',
-            style: AppTheme.bodyStyle.copyWith(
-              color: Colors.grey.shade600,
-              fontSize: 15,
-              height: 1.5,
-            ),
+            style: AppTheme.bodyStyle.copyWith(color: Colors.grey.shade600, fontSize: 15, height: 1.5),
             textAlign: TextAlign.center,
           ),
           const Spacer(),
@@ -259,9 +227,7 @@ class MealSurveyIntroStep extends StatelessWidget {
                 backgroundColor: AppTheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 disabledBackgroundColor: Colors.grey.shade200,
               ),
               child: isLoading
@@ -279,20 +245,11 @@ class MealSurveyIntroStep extends StatelessWidget {
                         const SizedBox(width: 12),
                         Text(
                           'Đang tải dữ liệu...',
-                          style: AppTheme.semiboldStyle.copyWith(
-                            color: Colors.grey.shade500,
-                            fontSize: 16,
-                          ),
+                          style: AppTheme.semiboldStyle.copyWith(color: Colors.grey.shade500, fontSize: 16),
                         ),
                       ],
                     )
-                  : Text(
-                      'Bắt đầu khảo sát',
-                      style: AppTheme.semiboldStyle.copyWith(
-                        color: Colors.white,
-                        fontSize: 16,
-                      ),
-                    ),
+                  : Text('Bắt đầu khảo sát', style: AppTheme.semiboldStyle.copyWith(color: Colors.white, fontSize: 16)),
             ),
           ),
           const SizedBox(height: 12),
@@ -371,14 +328,11 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
                 const SizedBox(height: 12),
                 Text(
                   'Chọn các nhóm chất hoặc thực phẩm bạn bị dị ứng để AI tránh đưa vào thực đơn.',
-                  style: AppTheme.bodyStyle.copyWith(
-                    color: Colors.grey.shade600,
-                    fontSize: 14,
-                  ),
+                  style: AppTheme.bodyStyle.copyWith(color: Colors.grey.shade600, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
-                
+
                 availableAllergies.isEmpty
                     ? const Center(
                         child: Padding(
@@ -407,14 +361,11 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
                           );
                         },
                       ),
-                
+
                 const SizedBox(height: 32),
                 Text(
                   'Mô tả chi tiết dị ứng (Ghi chú)',
-                  style: AppTheme.semiboldStyle.copyWith(
-                    fontSize: 16,
-                    color: const Color(0xFF1E293B),
-                  ),
+                  style: AppTheme.semiboldStyle.copyWith(fontSize: 16, color: const Color(0xFF1E293B)),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -425,10 +376,7 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
                   },
                   decoration: InputDecoration(
                     hintText: 'Ví dụ: dị ứng tôm hùm nặng, cua ghẹ nhẹ...',
-                    hintStyle: AppTheme.bodyStyle.copyWith(
-                      color: Colors.grey.shade400,
-                      fontSize: 14,
-                    ),
+                    hintStyle: AppTheme.bodyStyle.copyWith(color: Colors.grey.shade400, fontSize: 14),
                     filled: true,
                     fillColor: Colors.grey.shade50,
                     contentPadding: const EdgeInsets.all(16),
@@ -469,23 +417,12 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
         decoration: BoxDecoration(
           color: isSelected ? AppTheme.primary : Colors.white,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? AppTheme.primary : Colors.grey.shade200,
-            width: 2,
-          ),
+          border: Border.all(color: isSelected ? AppTheme.primary : Colors.grey.shade200, width: 2),
           boxShadow: [
             if (isSelected)
-              BoxShadow(
-                color: AppTheme.primary.withOpacity(0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              )
+              BoxShadow(color: AppTheme.primary.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4))
             else
-              BoxShadow(
-                color: Colors.grey.shade100,
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
+              BoxShadow(color: Colors.grey.shade100, blurRadius: 8, offset: const Offset(0, 2)),
           ],
         ),
         child: Stack(
@@ -504,11 +441,7 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    icon,
-                    size: 32,
-                    color: isSelected ? Colors.white : AppTheme.primary,
-                  ),
+                  Icon(icon, size: 32, color: isSelected ? Colors.white : AppTheme.primary),
                   const SizedBox(height: 12),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -535,13 +468,7 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.shade100,
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.grey.shade100, blurRadius: 20, offset: const Offset(0, -5))],
       ),
       child: Column(
         children: [
@@ -555,10 +482,7 @@ class _MealAllergyStepState extends State<MealAllergyStep> {
               ),
               child: Text(
                 'Đã chọn ${selectedAllergies.length} dị ứng',
-                style: AppTheme.semiboldStyle.copyWith(
-                  fontSize: 14,
-                  color: AppTheme.primary,
-                ),
+                style: AppTheme.semiboldStyle.copyWith(fontSize: 14, color: AppTheme.primary),
               ),
             ),
           SizedBox(

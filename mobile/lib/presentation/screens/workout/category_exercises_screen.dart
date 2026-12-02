@@ -5,7 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 import 'package:mobile/presentation/widgets/smooth_loading_overlay.dart';
 
-import '../../../data/repositories/exercise_repository.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import '../../bloc/workout/exercise_cubit.dart';
 import '../../bloc/workout/exercise_state.dart';
 import 'exercise_detail_screen.dart';
@@ -45,7 +45,7 @@ class _CategoryExercisesScreenState extends State<CategoryExercisesScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (context) => ExerciseCubit(ExerciseRepository())..fetchExercisesByCategory(widget.category.id),
+      create: (_) => sl<ExerciseCubit>()..fetchExercisesByCategory(widget.category.id),
       child: Builder(
         builder: (context) {
           return Scaffold(

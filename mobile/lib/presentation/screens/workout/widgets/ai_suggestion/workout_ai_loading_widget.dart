@@ -1,17 +1,54 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 
 /// Widget hiển thị màn hình chờ AI tạo lịch tập với các bước tiến trình (Stepper)
-class WorkoutAiLoadingWidget extends StatelessWidget {
-  final int currentStepIndex;
-  final List<Map<String, String>> steps;
+class WorkoutAiLoadingWidget extends StatefulWidget {
+  const WorkoutAiLoadingWidget({super.key});
 
-  const WorkoutAiLoadingWidget({
-    super.key,
-    required this.currentStepIndex,
-    required this.steps,
-  });
+  @override
+  State<WorkoutAiLoadingWidget> createState() => _WorkoutAiLoadingWidgetState();
+}
+
+class _WorkoutAiLoadingWidgetState extends State<WorkoutAiLoadingWidget> {
+  static const List<Map<String, String>> _workoutSteps = [
+    {
+      'title': 'Phân tích chỉ số cơ thể',
+      'desc': 'Đang phân tích thông tin cân nặng, chiều cao & mục tiêu tập luyện...',
+    },
+    {'title': 'Kiểm tra tiền sử chấn thương', 'desc': 'Rà soát danh sách chấn thương & hạn chế vận động của bạn...'},
+    {'title': 'Lọc danh sách bài tập', 'desc': 'Đang truy vấn danh sách bài tập phù hợp nhất từ cơ sở dữ liệu...'},
+    {'title': 'AI thiết lập lịch tập', 'desc': 'Gửi dữ liệu sang AI để tạo lịch trình tối ưu theo yêu cầu...'},
+  ];
+
+  Timer? _loadingTimer;
+  int _currentStepIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadingTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_currentStepIndex < _workoutSteps.length - 1) {
+        setState(() {
+          _currentStepIndex++;
+        });
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _loadingTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,10 +89,10 @@ class WorkoutAiLoadingWidget extends StatelessWidget {
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4))],
               ),
               child: Column(
-                children: List.generate(steps.length, (index) {
-                  final step = steps[index];
-                  final isDone = index < currentStepIndex;
-                  final isCurrent = index == currentStepIndex;
+                children: List.generate(_workoutSteps.length, (index) {
+                  final step = _workoutSteps[index];
+                  final isDone = index < _currentStepIndex;
+                  final isCurrent = index == _currentStepIndex;
 
                   return Container(
                     padding: const EdgeInsets.symmetric(vertical: 10),

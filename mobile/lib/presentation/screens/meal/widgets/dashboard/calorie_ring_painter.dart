@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 class CalorieRingPainter extends CustomPainter {
@@ -6,11 +7,7 @@ class CalorieRingPainter extends CustomPainter {
   final Color progressColor;
   final Color backgroundColor;
 
-  CalorieRingPainter({
-    required this.progress,
-    required this.progressColor,
-    required this.backgroundColor,
-  });
+  CalorieRingPainter({required this.progress, required this.progressColor, required this.backgroundColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -45,10 +42,7 @@ class CalorieRingPainter extends CustomPainter {
     // Vẽ Knob (Nút tròn nhỏ ở đầu)
     if (progress > 0 && progress < 1) {
       final thumbAngle = -pi / 2 + sweepAngle;
-      final thumbCenter = Offset(
-        center.dx + radius * cos(thumbAngle),
-        center.dy + radius * sin(thumbAngle),
-      );
+      final thumbCenter = Offset(center.dx + radius * cos(thumbAngle), center.dy + radius * sin(thumbAngle));
 
       final thumbPaintBg = Paint()
         ..color = progressColor

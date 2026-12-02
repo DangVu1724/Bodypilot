@@ -2,6 +2,7 @@ import 'package:core_shared/models/goal_model.dart';
 import 'package:core_shared/models/user_metrics_model.dart';
 import 'package:core_shared/models/user_model.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile/data/repositories/auth_repository.dart';
 import 'package:mobile/data/repositories/user_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'user_state.dart';
@@ -34,9 +35,6 @@ class UserCubit extends Cubit<UserState> {
         user = await _userRepository.getUserDetails(userId);
       }
       await TokenService.saveUserCache(user);
-      if (user.profile != null) {
-        await TokenService.setAssessmentCompleted(user.profile!.isAssessmentCompleted);
-      }
       emit(UserLoaded(user));
       return true;
     } catch (e) {
@@ -104,14 +102,16 @@ class UserCubit extends Cubit<UserState> {
     try {
       final updatedUser = await _userRepository.updateUserProfile(userId, data);
       await TokenService.saveUserCache(updatedUser);
-      if (updatedUser.profile != null) {
-        await TokenService.setAssessmentCompleted(updatedUser.profile!.isAssessmentCompleted);
-      }
       emit(UserLoaded(updatedUser));
       return true;
     } catch (e) {
       return false;
     }
+  }
+
+  Future<void> logout() async {
+    clear();
+    await authRepository.logout();
   }
 
   void clear() {

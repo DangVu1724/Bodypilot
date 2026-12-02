@@ -19,6 +19,9 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   if (!Hive.isBoxOpen('notification_box')) {
     await Hive.openBox('notification_box');
   }
+  if (!Hive.isBoxOpen('user_box')) {
+    await Hive.openBox('user_box');
+  }
   _logger.i("FCM Background message: ${message.messageId}");
   await PushNotificationService._saveIncomingNotificationToHive(message);
 }

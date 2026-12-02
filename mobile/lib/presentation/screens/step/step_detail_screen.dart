@@ -43,11 +43,7 @@ class StepDetailScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'Nhật Ký Bước Chân',
-                        style: GoogleFonts.beVietnamPro(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                        style: GoogleFonts.beVietnamPro(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ),
                     IconButton(
@@ -107,9 +103,7 @@ class StepDetailScreen extends StatelessWidget {
                           if (state.isLoadingHistory)
                             const SliverFillRemaining(
                               hasScrollBody: false,
-                              child: Center(
-                                child: CircularProgressIndicator(color: AppTheme.primary),
-                              ),
+                              child: Center(child: CircularProgressIndicator(color: AppTheme.primary)),
                             )
                           else if (state.history.isEmpty)
                             SliverToBoxAdapter(
@@ -126,7 +120,11 @@ class StepDetailScreen extends StatelessWidget {
                                     const SizedBox(height: 12),
                                     Text(
                                       'Chưa có lịch sử bước chân',
-                                      style: GoogleFonts.beVietnamPro(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF334155)),
+                                      style: GoogleFonts.beVietnamPro(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: const Color(0xFF334155),
+                                      ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
@@ -142,19 +140,14 @@ class StepDetailScreen extends StatelessWidget {
                             SliverPadding(
                               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                               sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate(
-                                  (context, index) {
-                                    final item = state.history[index];
-                                    return _buildHistoryItemCard(item, state.targetSteps);
-                                  },
-                                  childCount: state.history.length,
-                                ),
+                                delegate: SliverChildBuilderDelegate((context, index) {
+                                  final item = state.history[index];
+                                  return _buildHistoryItemCard(item, state.targetSteps);
+                                }, childCount: state.history.length),
                               ),
                             ),
 
-                          const SliverToBoxAdapter(
-                            child: SizedBox(height: 30),
-                          ),
+                          const SliverToBoxAdapter(child: SizedBox(height: 30)),
                         ],
                       ),
                     );
@@ -184,11 +177,7 @@ class StepDetailScreen extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
-          BoxShadow(
-            color: const Color(0xFFD946EF).withOpacity(0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
+          BoxShadow(color: const Color(0xFFD946EF).withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8)),
         ],
       ),
       child: Column(
@@ -198,14 +187,15 @@ class StepDetailScreen extends StatelessWidget {
             children: [
               Text(
                 'Hôm nay (${DateFormat('dd/MM/yyyy').format(DateTime.now())})',
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white.withOpacity(0.9)),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withOpacity(0.9),
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(12)),
                 child: Row(
                   children: [
                     const Icon(Icons.flag_rounded, color: Colors.white, size: 14),
@@ -258,10 +248,7 @@ class StepDetailScreen extends StatelessWidget {
                         height: 1.1,
                       ),
                     ),
-                    Text(
-                      'bước chân',
-                      style: GoogleFonts.inter(fontSize: 13, color: Colors.white.withOpacity(0.9)),
-                    ),
+                    Text('bước chân', style: GoogleFonts.inter(fontSize: 13, color: Colors.white.withOpacity(0.9))),
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -311,13 +298,7 @@ class StepDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.92),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,15 +321,23 @@ class StepDetailScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    stepCount > 0 ? (stepCount >= 1000 ? '${(stepCount / 1000).toStringAsFixed(1)}k' : '$stepCount') : '0',
-                    style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: isToday ? const Color(0xFFEC4899) : Colors.grey[600]),
+                    stepCount > 0
+                        ? (stepCount >= 1000 ? '${(stepCount / 1000).toStringAsFixed(1)}k' : '$stepCount')
+                        : '0',
+                    style: GoogleFonts.inter(
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                      color: isToday ? const Color(0xFFEC4899) : Colors.grey[600],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Container(
                     width: 18,
                     height: 80 * heightRatio,
                     decoration: BoxDecoration(
-                      color: isToday ? const Color(0xFFEC4899) : (stepCount >= state.targetSteps ? Colors.green[400] : const Color(0xFFA0AEC0)),
+                      color: isToday
+                          ? const Color(0xFFEC4899)
+                          : (stepCount >= state.targetSteps ? Colors.green[400] : const Color(0xFFA0AEC0)),
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
@@ -372,14 +361,22 @@ class StepDetailScreen extends StatelessWidget {
 
   String _getShortDayName(DateTime date) {
     switch (date.weekday) {
-      case DateTime.monday: return 'T2';
-      case DateTime.tuesday: return 'T3';
-      case DateTime.wednesday: return 'T4';
-      case DateTime.thursday: return 'T5';
-      case DateTime.friday: return 'T6';
-      case DateTime.saturday: return 'T7';
-      case DateTime.sunday: return 'CN';
-      default: return '';
+      case DateTime.monday:
+        return 'T2';
+      case DateTime.tuesday:
+        return 'T3';
+      case DateTime.wednesday:
+        return 'T4';
+      case DateTime.thursday:
+        return 'T5';
+      case DateTime.friday:
+        return 'T6';
+      case DateTime.saturday:
+        return 'T7';
+      case DateTime.sunday:
+        return 'CN';
+      default:
+        return '';
     }
   }
 
@@ -408,13 +405,7 @@ class StepDetailScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.9),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 2))],
       ),
       child: Row(
         children: [
@@ -437,7 +428,11 @@ class StepDetailScreen extends StatelessWidget {
               children: [
                 Text(
                   dateStr,
-                  style: GoogleFonts.beVietnamPro(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                  style: GoogleFonts.beVietnamPro(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1E293B),
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Row(
@@ -467,10 +462,7 @@ class StepDetailScreen extends StatelessWidget {
                   color: isReached ? Colors.green[600] : const Color(0xFF334155),
                 ),
               ),
-              Text(
-                'bước',
-                style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[500]),
-              ),
+              Text('bước', style: GoogleFonts.inter(fontSize: 10, color: Colors.grey[500])),
             ],
           ),
         ],

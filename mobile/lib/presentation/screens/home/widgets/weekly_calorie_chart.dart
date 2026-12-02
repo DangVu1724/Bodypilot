@@ -13,7 +13,6 @@ class WeeklyCalorieChart extends StatelessWidget {
 
   List<DateTime> _getCurrentWeekDates() {
     final now = DateTime.now();
-    // Lấy ngày thứ 2 trong tuần
     final monday = now.subtract(Duration(days: now.weekday - 1));
     return List.generate(7, (index) => monday.add(Duration(days: index)));
   }

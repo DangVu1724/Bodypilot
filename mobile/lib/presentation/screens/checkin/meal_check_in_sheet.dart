@@ -1,22 +1,18 @@
+import 'package:core_shared/models/check_in_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/presentation/bloc/user/user_cubit.dart';
-import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
-import 'package:mobile/presentation/screens/checkin/checkin_result_dialog.dart';
 import 'package:mobile/data/services/token_service.dart';
-import 'package:core_shared/models/check_in_model.dart';
+import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
+import 'package:mobile/presentation/bloc/user/user_cubit.dart';
+import 'package:mobile/presentation/screens/checkin/checkin_result_dialog.dart';
 
 class MealCheckInSheet extends StatefulWidget {
   final double currentWeight;
   final String currentGoal;
 
-  const MealCheckInSheet({
-    super.key,
-    required this.currentWeight,
-    required this.currentGoal,
-  });
+  const MealCheckInSheet({super.key, required this.currentWeight, required this.currentGoal});
 
   @override
   State<MealCheckInSheet> createState() => _MealCheckInSheetState();
@@ -60,9 +56,9 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
   void _submitMealCheckIn() async {
     final weight = double.tryParse(_weightController.text) ?? _selectedWeight;
     if (weight <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vui lòng nhập cân nặng hợp lệ!'), backgroundColor: Colors.red),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Vui lòng nhập cân nặng hợp lệ!'), backgroundColor: Colors.red));
       return;
     }
 
@@ -84,15 +80,18 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
 
       final result = await checkInCubit.submitCheckIn(request);
       if (result != null) {
-        await TokenService.setMealCheckInDone(true, summary: {
-          'weight': result.newWeight,
-          'weightChange': result.weightChange,
-          'avgCalories': (result.newTargetCalories * 0.95).toInt(),
-          'targetCalories': result.newTargetCalories.toInt(),
-          'avgProtein': (result.newTargetCalories * 0.25 / 4).toInt(),
-          'targetProtein': (result.newTargetCalories * 0.28 / 4).toInt(),
-          'aiFeedback': result.aiFeedback.isNotEmpty ? result.aiFeedback : result.advice,
-        });
+        await TokenService.setMealCheckInDone(
+          true,
+          summary: {
+            'weight': result.newWeight,
+            'weightChange': result.weightChange,
+            'avgCalories': (result.newTargetCalories * 0.95).toInt(),
+            'targetCalories': result.newTargetCalories.toInt(),
+            'avgProtein': (result.newTargetCalories * 0.25 / 4).toInt(),
+            'targetProtein': (result.newTargetCalories * 0.28 / 4).toInt(),
+            'aiFeedback': result.aiFeedback.isNotEmpty ? result.aiFeedback : result.advice,
+          },
+        );
 
         await userCubit.fetchUserProfile();
         await checkInCubit.fetchCheckInStatus();
@@ -117,9 +116,9 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
         _isSubmitting = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Có lỗi xảy ra: $e'), backgroundColor: Colors.red),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Có lỗi xảy ra: $e'), backgroundColor: Colors.red));
       }
     }
   }
@@ -165,7 +164,11 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: canDecrease ? const Color(0xFFCBD5E1) : const Color(0xFFE2E8F0)),
                     ),
-                    child: Icon(Icons.remove_rounded, color: canDecrease ? const Color(0xFF475569) : const Color(0xFF94A3B8), size: 22),
+                    child: Icon(
+                      Icons.remove_rounded,
+                      color: canDecrease ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
@@ -234,7 +237,11 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: canIncrease ? const Color(0xFFCBD5E1) : const Color(0xFFE2E8F0)),
                     ),
-                    child: Icon(Icons.add_rounded, color: canIncrease ? const Color(0xFF475569) : const Color(0xFF94A3B8), size: 22),
+                    child: Icon(
+                      Icons.add_rounded,
+                      color: canIncrease ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+                      size: 22,
+                    ),
                   ),
                 ),
               ),
@@ -255,14 +262,21 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2))),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
+              ),
             ),
             const SizedBox(height: 20),
             Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: const Color(0xFFFF7A30).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(14)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFF7A30).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   child: const Icon(Icons.restaurant_menu_rounded, color: Color(0xFFFF7A30), size: 24),
                 ),
                 const SizedBox(width: 14),
@@ -272,7 +286,11 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                     children: [
                       Text(
                         'Check-in Dinh Dưỡng Chủ Nhật',
-                        style: GoogleFonts.beVietnamPro(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                        style: GoogleFonts.beVietnamPro(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1E293B),
+                        ),
                       ),
                       Text(
                         'Tổng kết & Điều chỉnh calo tuần mới',
@@ -286,13 +304,27 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
             const SizedBox(height: 24),
 
             // Step 1: Weight stepper input
-            Text('1. Cân nặng hiện tại của bạn:', style: GoogleFonts.beVietnamPro(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF334155))),
+            Text(
+              '1. Cân nặng hiện tại của bạn:',
+              style: GoogleFonts.beVietnamPro(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 10),
             _buildWeightStepperInput(),
             const SizedBox(height: 20),
 
             // Step 2: Goal Completion check
-            Text('2. Bạn đã hoàn thành mục tiêu cân nặng chưa?', style: GoogleFonts.beVietnamPro(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF334155))),
+            Text(
+              '2. Bạn đã hoàn thành mục tiêu cân nặng chưa?',
+              style: GoogleFonts.beVietnamPro(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF334155),
+              ),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
@@ -303,14 +335,22 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: _isGoalCompleted == false ? AppTheme.primary.withValues(alpha: 0.12) : const Color(0xFFF8FAFC),
+                        color: _isGoalCompleted == false
+                            ? AppTheme.primary.withValues(alpha: 0.12)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _isGoalCompleted == false ? AppTheme.primary : const Color(0xFFE2E8F0), width: 1.5),
+                        border: Border.all(
+                          color: _isGoalCompleted == false ? AppTheme.primary : const Color(0xFFE2E8F0),
+                          width: 1.5,
+                        ),
                       ),
                       child: Center(
                         child: Text(
                           'Chưa hoàn thành',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _isGoalCompleted == false ? AppTheme.primary : const Color(0xFF475569)),
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            color: _isGoalCompleted == false ? AppTheme.primary : const Color(0xFF475569),
+                          ),
                         ),
                       ),
                     ),
@@ -324,14 +364,22 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: _isGoalCompleted == true ? Colors.green.withValues(alpha: 0.12) : const Color(0xFFF8FAFC),
+                        color: _isGoalCompleted == true
+                            ? Colors.green.withValues(alpha: 0.12)
+                            : const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _isGoalCompleted == true ? Colors.green : const Color(0xFFE2E8F0), width: 1.5),
+                        border: Border.all(
+                          color: _isGoalCompleted == true ? Colors.green : const Color(0xFFE2E8F0),
+                          width: 1.5,
+                        ),
                       ),
                       child: Center(
                         child: Text(
                           'Đã hoàn thành',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _isGoalCompleted == true ? Colors.green.shade700 : const Color(0xFF475569)),
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            color: _isGoalCompleted == true ? Colors.green.shade700 : const Color(0xFF475569),
+                          ),
                         ),
                       ),
                     ),
@@ -343,7 +391,14 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
 
             // Conditional step 3
             if (_isGoalCompleted == true) ...[
-              Text('3. Chọn mục tiêu mới của bạn:', style: GoogleFonts.beVietnamPro(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF334155))),
+              Text(
+                '3. Chọn mục tiêu mới của bạn:',
+                style: GoogleFonts.beVietnamPro(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF334155),
+                ),
+              ),
               const SizedBox(height: 10),
               Column(
                 children: _newGoalOptions.map((opt) {
@@ -353,7 +408,13 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                     child: ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       tileColor: selected ? AppTheme.primary.withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
-                      title: Text(opt['label']!, style: GoogleFonts.inter(fontSize: 14, fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
+                      title: Text(
+                        opt['label']!,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                        ),
+                      ),
                       trailing: selected ? const Icon(Icons.check_circle_rounded, color: AppTheme.primary) : null,
                       onTap: () => setState(() => _selectedNewGoal = opt['value']!),
                     ),
@@ -361,7 +422,14 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                 }).toList(),
               ),
             ] else if (_isGoalCompleted == false) ...[
-              Text('3. Thể trạng tuần qua của bạn:', style: GoogleFonts.beVietnamPro(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF334155))),
+              Text(
+                '3. Thể trạng tuần qua của bạn:',
+                style: GoogleFonts.beVietnamPro(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF334155),
+                ),
+              ),
               const SizedBox(height: 10),
               Column(
                 children: _energyOptions.map((opt) {
@@ -371,7 +439,13 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                     child: ListTile(
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       tileColor: selected ? AppTheme.primary.withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
-                      title: Text(opt['label']!, style: GoogleFonts.inter(fontSize: 14, fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
+                      title: Text(
+                        opt['label']!,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: selected ? FontWeight.bold : FontWeight.w500,
+                        ),
+                      ),
                       trailing: selected ? const Icon(Icons.check_circle_rounded, color: AppTheme.primary) : null,
                       onTap: () => setState(() => _selectedEnergyStatus = opt['value']!),
                     ),
@@ -393,8 +467,18 @@ class _MealCheckInSheetState extends State<MealCheckInSheet> {
                   elevation: 0,
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                    : Text('Hoàn Tất Check-in', style: GoogleFonts.beVietnamPro(fontWeight: FontWeight.bold, fontSize: 15)),
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : Text(
+                        'Hoàn Tất Check-in',
+                        style: GoogleFonts.beVietnamPro(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
               ),
             ),
           ],

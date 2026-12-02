@@ -1,16 +1,59 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/theme/app_theme.dart';
 
-class AiMealLoadingView extends StatelessWidget {
-  final int loadingStepIndex;
-  final List<Map<String, String>> mealSteps;
+class AiMealLoadingView extends StatefulWidget {
+  const AiMealLoadingView({super.key});
 
-  const AiMealLoadingView({
-    super.key,
-    required this.loadingStepIndex,
-    required this.mealSteps,
-  });
+  @override
+  State<AiMealLoadingView> createState() => _AiMealLoadingViewState();
+}
+
+class _AiMealLoadingViewState extends State<AiMealLoadingView> {
+  static const List<Map<String, String>> _mealSteps = [
+    {
+      'title': 'Phân tích chỉ số & mục tiêu calo',
+      'desc': 'Đang tổng hợp thông tin cân nặng, chiều cao & mục tiêu dinh dưỡng...',
+    },
+    {
+      'title': 'Kiểm tra dị ứng & kiêng kỵ',
+      'desc': 'Rà soát danh sách thực phẩm gây dị ứng & nhóm thực phẩm hạn chế...',
+    },
+    {
+      'title': 'Lọc danh sách thực phẩm',
+      'desc': 'Đang lựa chọn các loại thực phẩm dinh dưỡng phù hợp nhất từ cơ sở dữ liệu...',
+    },
+    {'title': 'AI lên thực đơn chi tiết', 'desc': 'Gửi dữ liệu sang AI để tính toán khẩu phần ăn tối ưu...'},
+  ];
+
+  Timer? _loadingTimer;
+  int _loadingStepIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadingTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_loadingStepIndex < _mealSteps.length - 1) {
+        setState(() {
+          _loadingStepIndex++;
+        });
+      } else {
+        timer.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _loadingTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,13 +96,13 @@ class AiMealLoadingView extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Column(
-                children: List.generate(mealSteps.length, (index) {
-                  final step = mealSteps[index];
-                  final isDone = index < loadingStepIndex;
-                  final isCurrent = index == loadingStepIndex;
+                children: List.generate(_mealSteps.length, (index) {
+                  final step = _mealSteps[index];
+                  final isDone = index < _loadingStepIndex;
+                  final isCurrent = index == _loadingStepIndex;
 
                   return Padding(
-                    padding: EdgeInsets.only(bottom: index == mealSteps.length - 1 ? 0 : 20.0),
+                    padding: EdgeInsets.only(bottom: index == _mealSteps.length - 1 ? 0 : 20.0),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

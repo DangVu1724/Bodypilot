@@ -1,12 +1,14 @@
-import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:core_shared/models/workout_session_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/core/utils/calorie_calculator.dart';
+import 'package:mobile/presentation/bloc/workout/workout_execution_cubit.dart';
+import 'package:mobile/presentation/bloc/workout/workout_execution_state.dart';
 import 'workout_summary_screen.dart';
 
-class WorkoutExecutionScreen extends StatefulWidget {
+class WorkoutExecutionScreen extends StatelessWidget {
   final WorkoutSessionModel session;
 
   const WorkoutExecutionScreen({
@@ -15,149 +17,32 @@ class WorkoutExecutionScreen extends StatefulWidget {
   });
 
   @override
-  State<WorkoutExecutionScreen> createState() => _WorkoutExecutionScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<WorkoutExecutionCubit>()..startWorkoutTimer(),
+      child: _WorkoutExecutionView(session: session),
+    );
+  }
 }
 
-class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
-  // Workout Active Duration Timer
-  int _workoutSecondsElapsed = 0;
-  Timer? _workoutTimer;
-  bool _isPaused = false;
+class _WorkoutExecutionView extends StatelessWidget {
+  final WorkoutSessionModel session;
 
-  // Exercise Navigation
-  int _currentExerciseIndex = 0;
+  const _WorkoutExecutionView({required this.session});
 
-  // Set Tracking: Map<exerciseIndex, Set<setIndex>>
-  final Map<int, Set<int>> _completedSetsMap = {};
+  void _finishWorkout(BuildContext context) {
+    final cubit = context.read<WorkoutExecutionCubit>();
+    cubit.stopAllTimers();
 
-  // Rest Timer State
-  bool _isResting = false;
-  int _restSecondsLeft = 60;
-  Timer? _restTimer;
-
-  // Default User Weight (kg) for MET calculation
-  final double _userWeightKg = 65.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _startWorkoutTimer();
-  }
-
-  void _startWorkoutTimer() {
-    _workoutTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!_isPaused && !_isResting && mounted) {
-        setState(() {
-          _workoutSecondsElapsed++;
-        });
-      }
-    });
-  }
-
-  void _togglePause() {
-    setState(() {
-      _isPaused = !_isPaused;
-    });
-  }
-
-  // Rest Timer methods
-  void _startRestTimer({int durationSeconds = 60}) {
-    _restTimer?.cancel();
-    setState(() {
-      _isResting = true;
-      _restSecondsLeft = durationSeconds;
-    });
-
-    _restTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        if (_restSecondsLeft > 1) {
-          setState(() {
-            _restSecondsLeft--;
-          });
-        } else {
-          _stopRestTimer();
-        }
-      }
-    });
-  }
-
-  void _stopRestTimer() {
-    _restTimer?.cancel();
-    if (mounted) {
-      setState(() {
-        _isResting = false;
-      });
-    }
-  }
-
-  void _addRestTime(int seconds) {
-    setState(() {
-      _restSecondsLeft += seconds;
-    });
-  }
-
-  void _toggleSetCompletion(int exerciseIdx, int setIdx) {
-    setState(() {
-      final setSet = _completedSetsMap.putIfAbsent(exerciseIdx, () => <int>{});
-      if (setSet.contains(setIdx)) {
-        setSet.remove(setIdx);
-      } else {
-        setSet.add(setIdx);
-        // Automatically trigger Rest Timer when a set is completed
-        _startRestTimer(durationSeconds: 60);
-      }
-    });
-  }
-
-  double _calculateTotalCaloriesBurned() {
-    double totalCalories = 0.0;
-    final exercises = widget.session.exercises ?? [];
-    if (exercises.isEmpty) return 0.0;
-
-    final totalMins = _workoutSecondsElapsed / 60.0;
-    final minsPerExercise = totalMins / exercises.length;
-
-    for (var exItem in exercises) {
-      final met = exItem.exercise.metValue ?? 5.0;
-      totalCalories += CalorieCalculator.calculateCaloriesBurned(
-        metValue: met,
-        weightKg: _userWeightKg,
-        durationMinutes: minsPerExercise,
-      );
-    }
-    return totalCalories;
-  }
-
-  int _getCompletedSetsCount() {
-    int count = 0;
-    for (final setSet in _completedSetsMap.values) {
-      count += setSet.length;
-    }
-    return count;
-  }
-
-  int _getTotalSetsCount() {
-    int count = 0;
-    final exercises = widget.session.exercises ?? [];
-    for (var exItem in exercises) {
-      count += exItem.sets ?? 4;
-    }
-    return count;
-  }
-
-  void _finishWorkout() {
-    _workoutTimer?.cancel();
-    _restTimer?.cancel();
-
-    final totalCalories = _calculateTotalCaloriesBurned();
-    final completedSets = _getCompletedSetsCount();
-    final totalSets = _getTotalSetsCount();
+    final totalCalories = cubit.calculateTotalCaloriesBurned(session);
+    final completedSets = cubit.getCompletedSetsCount();
+    final totalSets = cubit.getTotalSetsCount(session);
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (context) => WorkoutSummaryScreen(
-          session: widget.session,
-          totalDurationSeconds: _workoutSecondsElapsed,
+          session: session,
+          totalDurationSeconds: cubit.state.workoutSecondsElapsed,
           totalCaloriesBurned: totalCalories,
           completedSetsCount: completedSets,
           totalSetsCount: totalSets,
@@ -173,21 +58,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
   }
 
   @override
-  void dispose() {
-    _workoutTimer?.cancel();
-    _restTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final exercises = widget.session.exercises ?? [];
-    final currentEx = exercises.isNotEmpty && _currentExerciseIndex < exercises.length
-        ? exercises[_currentExerciseIndex]
-        : null;
-
-    final totalSets = currentEx?.sets ?? 4;
-    final completedSetsForEx = _completedSetsMap[_currentExerciseIndex] ?? {};
+    final exercises = session.exercises ?? [];
 
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
@@ -196,45 +68,71 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
           SafeArea(
             child: Column(
               children: [
-                // Top Navigation Bar & Active Workout Timer
-                _buildTopAppBar(exercises.length),
+                // Top Navigation Bar & Active Workout Timer (chỉ rebuild timer mỗi giây)
+                _buildTopAppBar(context, exercises.length),
 
-                // Main Workout Content
+                // Main Workout Content (chỉ rebuild khi đổi bài hoặc tick set, KHÔNG rebuild mỗi giây)
                 Expanded(
-                  child: currentEx == null
-                      ? const Center(child: Text('Không tìm thấy bài tập', style: TextStyle(color: Colors.white)))
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                          physics: const BouncingScrollPhysics(),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Exercise Thumbnail Card
-                              _buildExerciseHeaderCard(currentEx),
+                  child: BlocBuilder<WorkoutExecutionCubit, WorkoutExecutionState>(
+                    buildWhen: (prev, curr) =>
+                        prev.currentExerciseIndex != curr.currentExerciseIndex ||
+                        prev.completedSetsMap != curr.completedSetsMap,
+                    builder: (context, state) {
+                      final currentEx = exercises.isNotEmpty && state.currentExerciseIndex < exercises.length
+                          ? exercises[state.currentExerciseIndex]
+                          : null;
+                      final totalSets = currentEx?.sets ?? 4;
+                      final completedSetsForEx = state.completedSetsMap[state.currentExerciseIndex] ?? {};
 
-                              const SizedBox(height: 20),
+                      if (currentEx == null) {
+                        return const Center(child: Text('Không tìm thấy bài tập', style: TextStyle(color: Colors.white)));
+                      }
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        physics: const BouncingScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Exercise Thumbnail Card
+                            _buildExerciseHeaderCard(currentEx, state.currentExerciseIndex),
 
-                              // Set Completion Tracker
-                              _buildSetTrackerSection(totalSets, completedSetsForEx),
-                            ],
-                          ),
+                            const SizedBox(height: 20),
+
+                            // Set Completion Tracker
+                            _buildSetTrackerSection(
+                              context,
+                              state.currentExerciseIndex,
+                              totalSets,
+                              completedSetsForEx,
+                            ),
+                          ],
                         ),
+                      );
+                    },
+                  ),
                 ),
 
                 // Bottom Navigation & Finish Bar
-                _buildBottomActionBar(exercises.length),
+                BlocSelector<WorkoutExecutionCubit, WorkoutExecutionState, int>(
+                  selector: (state) => state.currentExerciseIndex,
+                  builder: (context, currentExerciseIndex) =>
+                      _buildBottomActionBar(context, exercises.length, currentExerciseIndex),
+                ),
               ],
             ),
           ),
 
           // Rest Timer Overlay (If active)
-          if (_isResting) _buildRestTimerOverlay(),
+          BlocSelector<WorkoutExecutionCubit, WorkoutExecutionState, bool>(
+            selector: (state) => state.isResting,
+            builder: (context, isResting) => isResting ? _buildRestTimerOverlay(context) : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTopAppBar(int totalExercises) {
+  Widget _buildTopAppBar(BuildContext context, int totalExercises) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
@@ -242,7 +140,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
         children: [
           // Close / Exit Workout Button
           GestureDetector(
-            onTap: () => _showExitConfirmation(),
+            onTap: () => _showExitConfirmation(context),
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -253,58 +151,69 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
             ),
           ),
 
-          // Active Workout Timer Pill
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  _isPaused ? Icons.pause_circle_filled_rounded : Icons.timer_outlined,
-                  color: _isPaused ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8),
-                  size: 18,
+          // Active Workout Timer Pill (chỉ rebuild khi giây hoặc trạng thái pause thay đổi)
+          BlocBuilder<WorkoutExecutionCubit, WorkoutExecutionState>(
+            buildWhen: (prev, curr) =>
+                prev.workoutSecondsElapsed != curr.workoutSecondsElapsed || prev.isPaused != curr.isPaused,
+            builder: (context, state) {
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E293B),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  _formatTimer(_workoutSecondsElapsed),
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  children: [
+                    Icon(
+                      state.isPaused ? Icons.pause_circle_filled_rounded : Icons.timer_outlined,
+                      color: state.isPaused ? const Color(0xFFF59E0B) : const Color(0xFF38BDF8),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _formatTimer(state.workoutSecondsElapsed),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
 
           // Pause / Resume Toggle
-          GestureDetector(
-            onTap: _togglePause,
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: _isPaused
-                    ? const Color(0xFF10B981).withValues(alpha: 0.2)
-                    : Colors.white.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                _isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                color: _isPaused ? const Color(0xFF10B981) : Colors.white,
-                size: 22,
-              ),
-            ),
+          BlocSelector<WorkoutExecutionCubit, WorkoutExecutionState, bool>(
+            selector: (state) => state.isPaused,
+            builder: (context, isPaused) {
+              return GestureDetector(
+                onTap: () => context.read<WorkoutExecutionCubit>().togglePause(),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isPaused
+                        ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                        : Colors.white.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                    color: isPaused ? const Color(0xFF10B981) : Colors.white,
+                    size: 22,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildExerciseHeaderCard(dynamic currentEx) {
+  Widget _buildExerciseHeaderCard(dynamic currentEx, int currentExerciseIndex) {
     final String name = currentEx.exercise.name;
     final String thumbUrl = currentEx.exercise.displayImageUrl;
     final double met = currentEx.exercise.metValue ?? 5.0;
@@ -351,7 +260,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        'Bài tập ${_currentExerciseIndex + 1}/${widget.session.exercises?.length ?? 1}',
+                        'Bài tập ${currentExerciseIndex + 1}/${session.exercises?.length ?? 1}',
                         style: GoogleFonts.plusJakartaSans(
                           color: AppTheme.primary,
                           fontSize: 12,
@@ -391,7 +300,12 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     );
   }
 
-  Widget _buildSetTrackerSection(int totalSets, Set<int> completedSetsForEx) {
+  Widget _buildSetTrackerSection(
+    BuildContext context,
+    int currentExerciseIndex,
+    int totalSets,
+    Set<int> completedSetsForEx,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -472,7 +386,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
                     ),
                   ),
                   GestureDetector(
-                    onTap: () => _toggleSetCompletion(_currentExerciseIndex, setIndex),
+                    onTap: () => context.read<WorkoutExecutionCubit>().toggleSetCompletion(currentExerciseIndex, setIndex),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       width: 44,
@@ -499,8 +413,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     );
   }
 
-  Widget _buildBottomActionBar(int totalExercises) {
-    final isLastExercise = _currentExerciseIndex >= totalExercises - 1;
+  Widget _buildBottomActionBar(BuildContext context, int totalExercises, int currentExerciseIndex) {
+    final isLastExercise = currentExerciseIndex >= totalExercises - 1;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -517,15 +431,11 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
       ),
       child: Row(
         children: [
-          if (_currentExerciseIndex > 0)
+          if (currentExerciseIndex > 0)
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: IconButton(
-                onPressed: () {
-                  setState(() {
-                    _currentExerciseIndex--;
-                  });
-                },
+                onPressed: () => context.read<WorkoutExecutionCubit>().selectExercise(currentExerciseIndex - 1),
                 icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
               ),
             ),
@@ -533,11 +443,9 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
             child: ElevatedButton(
               onPressed: () {
                 if (isLastExercise) {
-                  _finishWorkout();
+                  _finishWorkout(context);
                 } else {
-                  setState(() {
-                    _currentExerciseIndex++;
-                  });
+                  context.read<WorkoutExecutionCubit>().selectExercise(currentExerciseIndex + 1);
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -565,7 +473,8 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     );
   }
 
-  Widget _buildRestTimerOverlay() {
+  Widget _buildRestTimerOverlay(BuildContext context) {
+    final cubit = context.read<WorkoutExecutionCubit>();
     return Container(
       color: Colors.black.withValues(alpha: 0.85),
       width: double.infinity,
@@ -585,35 +494,40 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
               ),
             ),
             const SizedBox(height: 30),
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox(
-                  width: 180,
-                  height: 180,
-                  child: CircularProgressIndicator(
-                    value: _restSecondsLeft / 60.0,
-                    strokeWidth: 10,
-                    backgroundColor: Colors.white10,
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                  ),
-                ),
-                Text(
-                  _formatTimer(_restSecondsLeft),
-                  style: GoogleFonts.plusJakartaSans(
-                    color: Colors.white,
-                    fontSize: 42,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
+            BlocSelector<WorkoutExecutionCubit, WorkoutExecutionState, int>(
+              selector: (state) => state.restSecondsLeft,
+              builder: (context, restSecondsLeft) {
+                return Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 180,
+                      height: 180,
+                      child: CircularProgressIndicator(
+                        value: restSecondsLeft / 60.0,
+                        strokeWidth: 10,
+                        backgroundColor: Colors.white10,
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+                      ),
+                    ),
+                    Text(
+                      _formatTimer(restSecondsLeft),
+                      style: GoogleFonts.plusJakartaSans(
+                        color: Colors.white,
+                        fontSize: 42,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 40),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton(
-                  onPressed: () => _addRestTime(10),
+                  onPressed: () => cubit.addRestTime(10),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Colors.white38),
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -626,7 +540,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
                 ),
                 const SizedBox(width: 16),
                 ElevatedButton(
-                  onPressed: _stopRestTimer,
+                  onPressed: cubit.stopRestTimer,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFF97316),
                     padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
@@ -650,7 +564,7 @@ class _WorkoutExecutionScreenState extends State<WorkoutExecutionScreen> {
     );
   }
 
-  void _showExitConfirmation() {
+  void _showExitConfirmation(BuildContext context) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

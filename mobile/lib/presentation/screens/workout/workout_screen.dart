@@ -13,7 +13,6 @@ import 'widgets/sections/workout_plans_section.dart';
 import 'widgets/sections/strength_section.dart';
 import 'widgets/ai_suggestion/ai_suggestion_card.dart';
 import 'widgets/sections/workout_plan_section.dart';
-import 'package:mobile/data/repositories/exercise_repository.dart';
 
 
 class WorkoutScreen extends StatefulWidget {
@@ -27,7 +26,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   @override
   void initState() {
     super.initState();
-    exerciseRepository.prefetchPopularCategories();
+    context.read<ExerciseCubit>().prefetchPopularCategories();
   }
 
   @override
@@ -61,7 +60,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                   context.read<WorkoutPlanCubit>().fetchPlansFull(forceRefresh: true),
                   context.read<ExerciseCubit>().fetchStrengthExercises(forceRefresh: true),
                   context.read<WorkoutCategoryCubit>().fetchCategories(forceRefresh: true),
-                  exerciseRepository.prefetchPopularCategories(),
+                  context.read<ExerciseCubit>().prefetchPopularCategories(),
                 ]);
               },
               child: CustomScrollView(

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/data/models/exercise_smart_swap_model.dart';
-import 'package:mobile/data/repositories/smart_swap_repository.dart';
+import 'package:mobile/presentation/bloc/smart_swap/smart_swap_cubit.dart';
+import 'package:mobile/presentation/bloc/smart_swap/smart_swap_state.dart';
 
-class ExerciseSmartSwapBottomSheet extends StatefulWidget {
+class ExerciseSmartSwapBottomSheet extends StatelessWidget {
   final String exerciseId;
   final String currentExerciseName;
   final Function(ExerciseSmartSwapCandidateModel candidate)? onExerciseSwapped;
@@ -25,51 +28,15 @@ class ExerciseSmartSwapBottomSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (modalContext) => ExerciseSmartSwapBottomSheet(
-        exerciseId: exerciseId,
-        currentExerciseName: currentExerciseName,
-        onExerciseSwapped: onExerciseSwapped,
+      builder: (modalContext) => BlocProvider(
+        create: (_) => sl<SmartSwapCubit>()..fetchExerciseCandidates(exerciseId),
+        child: ExerciseSmartSwapBottomSheet(
+          exerciseId: exerciseId,
+          currentExerciseName: currentExerciseName,
+          onExerciseSwapped: onExerciseSwapped,
+        ),
       ),
     );
-  }
-
-  @override
-  State<ExerciseSmartSwapBottomSheet> createState() => _ExerciseSmartSwapBottomSheetState();
-}
-
-class _ExerciseSmartSwapBottomSheetState extends State<ExerciseSmartSwapBottomSheet> {
-  bool _isLoading = true;
-  String? _error;
-  List<ExerciseSmartSwapCandidateModel> _candidates = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchCandidates();
-  }
-
-  Future<void> _fetchCandidates() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    try {
-      final result = await smartSwapRepository.getExerciseSwapCandidates(exerciseId: widget.exerciseId);
-      if (mounted) {
-        setState(() {
-          _candidates = result;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.toString();
-          _isLoading = false;
-        });
-      }
-    }
   }
 
   @override
@@ -122,7 +89,7 @@ class _ExerciseSmartSwapBottomSheetState extends State<ExerciseSmartSwapBottomSh
                         ),
                       ),
                       Text(
-                        'Đổi "${widget.currentExerciseName}" • An toàn chấn thương',
+                        'Đổi "$currentExerciseName" • An toàn chấn thương',
                         style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -142,8 +109,10 @@ class _ExerciseSmartSwapBottomSheetState extends State<ExerciseSmartSwapBottomSh
 
           // Candidates List
           Expanded(
-            child: _isLoading
-                ? const Center(
+            child: BlocBuilder<SmartSwapCubit, SmartSwapState>(
+              builder: (context, state) {
+                if (state is SmartSwapLoading || state is SmartSwapInitial) {
+                  return const Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -155,54 +124,62 @@ class _ExerciseSmartSwapBottomSheetState extends State<ExerciseSmartSwapBottomSh
                         ),
                       ],
                     ),
-                  )
-                : _error != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.wifi_off_rounded, color: Color(0xFF38BDF8), size: 36),
-                              const SizedBox(height: 12),
-                              Text(
-                                _error!.contains('DioException') || _error!.contains('connection error')
-                                    ? 'Không có kết nối mạng.'
-                                    : 'Không thể kết nối máy chủ.',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
-                              ),
-                              const SizedBox(height: 14),
-                              OutlinedButton.icon(
-                                onPressed: _fetchCandidates,
-                                icon: const Icon(Icons.refresh_rounded, size: 16),
-                                label: const Text('Thử lại'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFF38BDF8),
-                                  side: const BorderSide(color: Color(0xFF38BDF8)),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                ),
-                              ),
-                            ],
+                  );
+                }
+                if (state is SmartSwapError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.wifi_off_rounded, color: Color(0xFF38BDF8), size: 36),
+                          const SizedBox(height: 12),
+                          Text(
+                            state.message.contains('DioException') || state.message.contains('connection error')
+                                ? 'Không có kết nối mạng.'
+                                : 'Không thể kết nối máy chủ.',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
                           ),
-                        ),
-                      )
-                    : _candidates.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'Không tìm thấy bài tập thay thế phù hợp.',
-                              style: TextStyle(color: Colors.white70),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: () => context.read<SmartSwapCubit>().fetchExerciseCandidates(exerciseId),
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: const Text('Thử lại'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF38BDF8),
+                              side: const BorderSide(color: Color(0xFF38BDF8)),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _candidates.length,
-                            separatorBuilder: (context, index) => const SizedBox(height: 14),
-                            itemBuilder: (context, index) {
-                              final candidate = _candidates[index];
-                              return _buildExerciseCandidateCard(context, candidate);
-                            },
                           ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                if (state is ExerciseSmartSwapLoaded) {
+                  if (state.candidates.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Không tìm thấy bài tập thay thế phù hợp.',
+                        style: TextStyle(color: Colors.white70),
+                      ),
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: state.candidates.length,
+                    separatorBuilder: (context, index) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) {
+                      final candidate = state.candidates[index];
+                      return _buildExerciseCandidateCard(context, candidate);
+                    },
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
           ),
         ],
       ),
@@ -314,7 +291,7 @@ class _ExerciseSmartSwapBottomSheetState extends State<ExerciseSmartSwapBottomSh
               ),
               onPressed: () {
                 Navigator.pop(context);
-                widget.onExerciseSwapped?.call(candidate);
+                onExerciseSwapped?.call(candidate);
               },
               child: Text(
                 'Chọn bài tập này',

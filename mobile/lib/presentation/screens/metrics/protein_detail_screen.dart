@@ -2,27 +2,29 @@ import 'package:core_shared/models/daily_eating_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/nutrition_diary_repository.dart';
+import 'package:mobile/presentation/bloc/metrics/metrics_detail_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_state.dart';
-
-import 'widgets/custom_metric_charts.dart';
 import 'package:mobile/presentation/widgets/error_fallback_card.dart';
 
-class ProteinDetailScreen extends StatefulWidget {
+import 'widgets/custom_metric_charts.dart';
+
+class ProteinDetailScreen extends StatelessWidget {
   const ProteinDetailScreen({super.key});
 
   @override
-  State<ProteinDetailScreen> createState() => _ProteinDetailScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<MetricsDetailCubit>(param1: MetricsDataSource.eatingsOnly)..fetchData(),
+      child: const _ProteinDetailView(),
+    );
+  }
 }
 
-class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
-  bool _isWeekly = true;
-  bool _isLoading = true;
-  String? _errorMessage;
-
-  List<DailyEatingModel> _eatings = [];
+class _ProteinDetailView extends StatelessWidget {
+  const _ProteinDetailView();
 
   final Map<String, Map<String, double>> _goalMacros = const {
     'MAINTAIN': {'p': 0.25, 'f': 0.25, 'c': 0.50},
@@ -34,41 +36,11 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
     'HEALTHY_LIFESTYLE': {'p': 0.25, 'f': 0.30, 'c': 0.45},
   };
 
-  @override
-  void initState() {
-    super.initState();
-    _fetchData();
-  }
-
-  Future<void> _fetchData() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-
-    final now = DateTime.now();
-    final daysToFetch = _isWeekly ? 7 : 30;
-    final startDate = now.subtract(Duration(days: daysToFetch - 1));
-
-    try {
-      final data = await nutritionDiaryRepository.getDailyEatingRange(startDate, now);
-      setState(() {
-        _eatings = data;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Không thể tải dữ liệu: $e';
-      });
-    }
-  }
-
-  double _getProteinForDate(DateTime date) {
+  double _getProteinForDate(List<DailyEatingModel> eatings, DateTime date) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     double totalProtein = 0.0;
 
-    for (final e in _eatings) {
+    for (final e in eatings) {
       if (DateFormat('yyyy-MM-dd').format(e.date) == dateStr) {
         for (final slot in e.mealSlots) {
           for (final item in slot.items) {
@@ -83,11 +55,11 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
     return totalProtein;
   }
 
-  List<MealItemModel> _getProteinItemsForDate(DateTime date) {
+  List<MealItemModel> _getProteinItemsForDate(List<DailyEatingModel> eatings, DateTime date) {
     final dateStr = DateFormat('yyyy-MM-dd').format(date);
     final List<MealItemModel> proteinItems = [];
 
-    for (final e in _eatings) {
+    for (final e in eatings) {
       if (DateFormat('yyyy-MM-dd').format(e.date) == dateStr) {
         for (final slot in e.mealSlots) {
           for (final item in slot.items) {
@@ -106,6 +78,11 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cubit = context.read<MetricsDetailCubit>();
+    final metricsState = context.watch<MetricsDetailCubit>().state;
+    final isWeekly = metricsState.isWeekly;
+    final eatings = metricsState.eatings;
+
     final userState = context.watch<UserCubit>().state;
     double targetCalories = 2000.0;
     String goal = 'MAINTAIN';
@@ -117,7 +94,7 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
     final macros = _goalMacros[goal] ?? _goalMacros['MAINTAIN']!;
     final double targetProtein = (targetCalories * macros['p']!) / 4;
 
-    final daysCount = _isWeekly ? 7 : 30;
+    final daysCount = isWeekly ? 7 : 30;
     final dates = List.generate(daysCount, (index) => DateTime.now().subtract(Duration(days: daysCount - 1 - index)));
 
     final List<double> proteinValues = [];
@@ -126,12 +103,12 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
     double maxProtein = 0;
 
     for (final date in dates) {
-      final p = _getProteinForDate(date);
+      final p = _getProteinForDate(eatings, date);
       proteinValues.add(p);
       totalProtein += p;
       if (p > maxProtein) maxProtein = p;
 
-      if (_isWeekly) {
+      if (isWeekly) {
         final weekday = date.weekday;
         chartLabels.add(weekday == 7 ? 'CN' : 'T${weekday + 1}');
       } else {
@@ -187,24 +164,17 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
                     children: [
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (!_isWeekly) {
-                              setState(() {
-                                _isWeekly = true;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(true),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: _isWeekly ? Colors.white : Colors.transparent,
+                              color: isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '7 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: _isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -212,24 +182,17 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
                       ),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            if (_isWeekly) {
-                              setState(() {
-                                _isWeekly = false;
-                              });
-                              _fetchData();
-                            }
-                          },
+                          onTap: () => cubit.setWeekly(false),
                           child: Container(
                             decoration: BoxDecoration(
-                              color: !_isWeekly ? Colors.white : Colors.transparent,
+                              color: !isWeekly ? Colors.white : Colors.transparent,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               '30 ngày qua',
                               style: AppTheme.semiboldStyle.copyWith(
-                                color: !_isWeekly ? const Color(0xFF1E293B) : Colors.white,
+                                color: !isWeekly ? const Color(0xFF1E293B) : Colors.white,
                               ),
                             ),
                           ),
@@ -241,16 +204,16 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
               ),
 
               Expanded(
-                child: _isLoading
+                child: metricsState.isLoading
                     ? const Center(child: CircularProgressIndicator(color: AppTheme.primary))
-                    : _errorMessage != null
+                    : metricsState.errorMessage != null
                         ? ErrorFallbackCard(
                             title: 'Không thể tải dữ liệu protein',
-                            message: _errorMessage!,
-                            onRetry: _fetchData,
+                            message: metricsState.errorMessage!,
+                            onRetry: cubit.fetchData,
                           )
                     : RefreshIndicator(
-                        onRefresh: _fetchData,
+                        onRefresh: cubit.fetchData,
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -328,8 +291,8 @@ class _ProteinDetailScreenState extends State<ProteinDetailScreen> {
                                 itemBuilder: (context, index) {
                                   final reverseIndex = dates.length - 1 - index;
                                   final date = dates[reverseIndex];
-                                  final p = _getProteinForDate(date);
-                                  final items = _getProteinItemsForDate(date);
+                                  final p = _getProteinForDate(eatings, date);
+                                  final items = _getProteinItemsForDate(eatings, date);
                                   final dateStr = DateFormat('dd/MM/yyyy').format(date);
                                   final dayName = date.weekday == 7 ? 'Chủ Nhật' : 'Thứ ${date.weekday + 1}';
 

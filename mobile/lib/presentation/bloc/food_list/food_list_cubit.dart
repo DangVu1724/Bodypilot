@@ -136,4 +136,8 @@ class FoodListCubit extends Cubit<FoodListState> {
     if (state.selectedCategoryId == categoryId && state.status == FoodListStatus.success) return;
     searchFoods(type: type, categoryId: categoryId, query: query);
   }
+
+  Future<void> prefetchPopularFoodCategories() async {
+    await _foodRepository.prefetchPopularFoodCategories();
+  }
 }

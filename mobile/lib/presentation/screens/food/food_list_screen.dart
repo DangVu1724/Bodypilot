@@ -1,17 +1,17 @@
 import 'dart:async';
+
 import 'package:core_shared/models/food_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mobile/core/routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/core/utils/category_image_helper.dart';
 import 'package:mobile/presentation/bloc/food/food_cubit.dart';
 import 'package:mobile/presentation/bloc/food/food_state.dart';
 import 'package:mobile/presentation/bloc/food_list/food_list_cubit.dart';
 import 'package:mobile/presentation/bloc/food_list/food_list_state.dart';
 import 'package:mobile/presentation/widgets/skeleton.dart';
-import 'package:mobile/data/repositories/food_repository.dart';
-import 'package:mobile/core/utils/category_image_helper.dart';
 
 class FoodListScreen extends StatefulWidget {
   final String type; // 'DISH' or 'INGREDIENT'
@@ -31,7 +31,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
     super.initState();
     _initializeFromCache();
     _loadFoods();
-    foodRepository.prefetchPopularFoodCategories();
+    context.read<FoodListCubit>().prefetchPopularFoodCategories();
   }
 
   @override
@@ -44,10 +44,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
   void _initializeFromCache() {
     final globalFoodState = context.read<FoodCubit>().state;
     if (globalFoodState.foods.isNotEmpty) {
-      context.read<FoodListCubit>().initializeWithCache(
-        initialFoods: globalFoodState.foods,
-        type: widget.type,
-      );
+      context.read<FoodListCubit>().initializeWithCache(initialFoods: globalFoodState.foods, type: widget.type);
     }
   }
 
@@ -213,10 +210,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
     return NotificationListener<ScrollNotification>(
       onNotification: (scrollInfo) {
         if (scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
-          context.read<FoodListCubit>().loadMoreFoods(
-                type: widget.type,
-                query: _searchController.text,
-              );
+          context.read<FoodListCubit>().loadMoreFoods(type: widget.type, query: _searchController.text);
         }
         return false;
       },
@@ -244,10 +238,7 @@ class _FoodListScreenState extends State<FoodListScreen> {
     return NotificationListener<ScrollNotification>(
       onNotification: (scrollInfo) {
         if (scrollInfo.metrics.pixels >= scrollInfo.metrics.maxScrollExtent - 200) {
-          context.read<FoodListCubit>().loadMoreFoods(
-                type: widget.type,
-                query: _searchController.text,
-              );
+          context.read<FoodListCubit>().loadMoreFoods(type: widget.type, query: _searchController.text);
         }
         return false;
       },
@@ -387,7 +378,9 @@ class _IngredientGridItem extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 5))],
+          boxShadow: [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 5)),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -135,6 +135,11 @@ class MealCubit extends Cubit<MealState> {
     }
   }
 
+  Future<int> countExistingMealDays(DateTime startDate, DateTime endDate) async {
+    final rangeList = await _repository.getDailyEatingRange(startDate, endDate);
+    return rangeList.where((day) => day.mealSlots.any((slot) => slot.items.isNotEmpty)).length;
+  }
+
   void clear() {
     emit(const MealState());
   }

@@ -70,10 +70,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: Colors.white24,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
                   child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 20),
                 ),
                 const SizedBox(width: 10),
@@ -99,7 +96,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
                             children: [
                               Text(
                                 _getModelLabel(state.selectedModel),
-                                style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.white),
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white,
+                                ),
                               ),
                               const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white, size: 14),
                             ],
@@ -173,7 +174,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       backgroundColor: Colors.white.withOpacity(0.9),
                       label: Text(
                         suggestion,
-                        style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF334155),
+                        ),
                       ),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       onPressed: () => _handleSend(suggestion),
@@ -218,13 +223,17 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     BlocBuilder<ChatbotCubit, ChatbotState>(
                       builder: (context, state) {
                         return Container(
-                          decoration: const BoxDecoration(
-                            color: AppTheme.primary,
-                            shape: BoxShape.circle,
-                          ),
+                          decoration: const BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
                           child: IconButton(
                             icon: state.isThinking
-                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                    ),
+                                  )
                                 : const Icon(Icons.send_rounded, color: Colors.white, size: 20),
                             onPressed: state.isThinking ? null : () => _handleSend(),
                           ),
@@ -252,10 +261,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
           if (!isUser) ...[
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: AppTheme.primary,
-                shape: BoxShape.circle,
-              ),
+              decoration: const BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
               child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 16),
             ),
             const SizedBox(width: 8),
@@ -272,11 +278,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   bottomRight: Radius.circular(isUser ? 4 : 20),
                 ),
                 boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
+                  BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: const Offset(0, 3)),
                 ],
               ),
               child: Text(
@@ -302,28 +304,28 @@ class _AiChatScreenState extends State<AiChatScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: AppTheme.primary,
-              shape: BoxShape.circle,
-            ),
+            decoration: const BoxDecoration(color: AppTheme.primary, shape: BoxShape.circle),
             child: const Icon(Icons.smart_toy_rounded, color: Colors.white, size: 16),
           ),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-            ),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('AI Coach đang suy nghĩ', style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600], fontWeight: FontWeight.w500)),
+                Text(
+                  'AI Coach đang suy nghĩ',
+                  style: GoogleFonts.inter(fontSize: 13, color: Colors.grey[600], fontWeight: FontWeight.w500),
+                ),
                 const SizedBox(width: 8),
                 const SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary)),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(AppTheme.primary),
+                  ),
                 ),
               ],
             ),
@@ -349,9 +351,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       builder: (ctx) {
         final models = [
           {
@@ -387,16 +387,17 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   child: Container(
                     width: 36,
                     height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                    decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(2)),
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   'Chọn Model AI Chatbot',
-                  style: GoogleFonts.beVietnamPro(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                  style: GoogleFonts.beVietnamPro(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF1E293B),
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -424,10 +425,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                           decoration: BoxDecoration(
                             color: isSelected ? AppTheme.primary.withOpacity(0.08) : Colors.transparent,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isSelected ? AppTheme.primary : Colors.transparent,
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: isSelected ? AppTheme.primary : Colors.transparent, width: 1.5),
                           ),
                           child: Row(
                             children: [
@@ -460,7 +458,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                           ),
                                           child: Text(
                                             item['tag']!,
-                                            style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey[700]),
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.grey[700],
+                                            ),
                                           ),
                                         ),
                                       ],

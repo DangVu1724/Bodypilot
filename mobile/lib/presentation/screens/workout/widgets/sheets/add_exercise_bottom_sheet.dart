@@ -3,11 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:core_shared/models/exercise_model.dart';
 import 'package:mobile/core/theme/app_theme.dart';
+import 'package:mobile/presentation/bloc/workout/exercise_cubit.dart';
 import 'package:mobile/presentation/bloc/workout/workout_category_cubit.dart';
 import 'package:mobile/presentation/bloc/workout/workout_category_state.dart';
 import 'package:mobile/presentation/bloc/workout/workout_diary_cubit.dart';
-import 'package:mobile/data/repositories/exercise_repository.dart';
-import 'package:mobile/data/repositories/workout_repository.dart';
 
 class AddExerciseBottomSheet extends StatefulWidget {
   final DateTime selectedDate;
@@ -67,41 +66,15 @@ class _AddExerciseBottomSheetState extends State<AddExerciseBottomSheet> {
       });
     }
 
-    try {
-      // 1. Try Local-First SQLite Cache
-      final response = await workoutRepository.searchExercises(
-        _searchQuery,
-        categoryId: _selectedCategoryId,
-        size: 100,
-      );
-      if (mounted) {
-        setState(() {
-          _searchResults = response.content;
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      // 2. Fallback to ExerciseRepository with optimized page size (50 items)
-      try {
-        final response = await exerciseRepository.searchExercises(
-          name: _searchQuery.isNotEmpty ? _searchQuery : null,
-          categoryId: _selectedCategoryId,
-          size: 50,
-        );
-        if (mounted) {
-          setState(() {
-            _searchResults = response.content;
-            _isLoading = false;
-          });
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(() {
-            _searchResults = [];
-            _isLoading = false;
-          });
-        }
-      }
+    final results = await context.read<ExerciseCubit>().searchExercisesQuick(
+      query: _searchQuery,
+      categoryId: _selectedCategoryId,
+    );
+    if (mounted) {
+      setState(() {
+        _searchResults = results;
+        _isLoading = false;
+      });
     }
   }
 

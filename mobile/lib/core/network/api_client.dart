@@ -5,7 +5,6 @@ import 'package:mobile/core/network/network_connectivity_service.dart';
 import 'package:mobile/core/routes/app_pages.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 import 'package:mobile/data/services/token_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ApiClient {
   late final Dio dio;
@@ -52,13 +51,8 @@ class ApiClient {
             );
           }
 
-          String? token;
-          try {
-            token = Supabase.instance.client.auth.currentSession?.accessToken;
-          } catch (_) {}
-          token ??= TokenService.getToken();
-
-          if (token != null) {
+          final token = TokenService.getToken();
+          if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           } else {
             options.headers.remove('Authorization');

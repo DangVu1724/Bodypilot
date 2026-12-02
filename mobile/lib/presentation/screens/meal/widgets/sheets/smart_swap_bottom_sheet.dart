@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile/core/utils/category_image_helper.dart';
 import 'package:mobile/data/models/food_smart_swap_model.dart';
@@ -33,8 +34,8 @@ class SmartSwapBottomSheet extends StatefulWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (modalContext) => BlocProvider(
-        create: (context) =>
-            SmartSwapCubit()..fetchFoodCandidates(foodId, currentServingQuantity: currentServingQuantity),
+        create: (_) =>
+            sl<SmartSwapCubit>()..fetchFoodCandidates(foodId, currentServingQuantity: currentServingQuantity),
         child: SmartSwapBottomSheet(
           foodId: foodId,
           currentFoodName: currentFoodName,

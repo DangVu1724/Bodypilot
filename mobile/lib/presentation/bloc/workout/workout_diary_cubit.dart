@@ -134,6 +134,11 @@ class WorkoutDiaryCubit extends Cubit<WorkoutDiaryState> {
     }
   }
 
+  Future<int> countExistingWorkoutDays(DateTime startDate, DateTime endDate) async {
+    final rangeList = await _repository.getDailyWorkoutRange(startDate, endDate);
+    return rangeList.where((day) => day.workoutItems.isNotEmpty).length;
+  }
+
   void clear() {
     _notifiedWorkoutDates.clear();
     emit(const WorkoutDiaryState());

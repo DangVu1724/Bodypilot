@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/routes/app_routes.dart';
 
@@ -19,11 +19,14 @@ class WorkoutSummarySheet extends StatelessWidget {
     final caloriesBurned = (summaryData?['caloriesBurned'] as num?)?.toInt() ?? 0;
     final formattedSteps = NumberFormat('#,###').format(stepCount);
     final recoveryStatus = summaryData?['recoveryStatus'] as String? ?? 'Phục hồi tốt ⚡';
-    final aiFeedback = summaryData?['aiFeedback'] as String? ?? 
+    final aiFeedback =
+        summaryData?['aiFeedback'] as String? ??
         'Phong độ tập luyện tuần qua của bạn rất xuất sắc! Duy trì nhịp độ vận động hợp lý để phát triển thể lực và giữ vững sức khỏe.';
 
     final isWeightLoss = weightChange <= 0;
-    final activePercent = (activeMinutes / (targetActiveMinutes > 0 ? targetActiveMinutes : 1) * 100).clamp(0, 100).toInt();
+    final activePercent = (activeMinutes / (targetActiveMinutes > 0 ? targetActiveMinutes : 1) * 100)
+        .clamp(0, 100)
+        .toInt();
 
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 20, 24, MediaQuery.of(context).viewInsets.bottom + 24),
@@ -37,10 +40,7 @@ class WorkoutSummarySheet extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 20),
@@ -66,7 +66,11 @@ class WorkoutSummarySheet extends StatelessWidget {
                           Expanded(
                             child: Text(
                               'Tổng Kết Luyện Tập Tuần',
-                              style: GoogleFonts.beVietnamPro(fontSize: 17, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                              style: GoogleFonts.beVietnamPro(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFF1E293B),
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -77,7 +81,10 @@ class WorkoutSummarySheet extends StatelessWidget {
                               color: const Color(0xFF10B981).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Text('Đã Check-in', style: TextStyle(color: Color(0xFF059669), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                            child: const Text(
+                              'Đã Check-in',
+                              style: TextStyle(color: Color(0xFF059669), fontSize: 10.5, fontWeight: FontWeight.bold),
+                            ),
                           ),
                         ],
                       ),
@@ -120,8 +127,18 @@ class WorkoutSummarySheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Cân nặng hiện tại:', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B))),
-                        Text('$weight kg', style: GoogleFonts.beVietnamPro(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B))),
+                        Text(
+                          'Cân nặng hiện tại:',
+                          style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF64748B)),
+                        ),
+                        Text(
+                          '$weight kg',
+                          style: GoogleFonts.beVietnamPro(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF1E293B),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -144,7 +161,14 @@ class WorkoutSummarySheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(recoveryStatus, style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                      Text(
+                        recoveryStatus,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: const Color(0xFF2563EB),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -169,13 +193,30 @@ class WorkoutSummarySheet extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Vận động', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF047857), fontWeight: FontWeight.w600)),
+                            Text(
+                              'Vận động',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: const Color(0xFF047857),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const Icon(Icons.timer_rounded, color: Color(0xFF059669), size: 18),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text('$activeMinutes phút', style: GoogleFonts.beVietnamPro(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF065F46))),
-                        Text('Mục tiêu $targetActiveMinutes p ($activePercent%)', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF047857))),
+                        Text(
+                          '$activeMinutes phút',
+                          style: GoogleFonts.beVietnamPro(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF065F46),
+                          ),
+                        ),
+                        Text(
+                          'Mục tiêu $targetActiveMinutes p ($activePercent%)',
+                          style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF047857)),
+                        ),
                       ],
                     ),
                   ),
@@ -195,13 +236,30 @@ class WorkoutSummarySheet extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('Bước chân', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFBE185D), fontWeight: FontWeight.w600)),
+                            Text(
+                              'Bước chân',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: const Color(0xFFBE185D),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const Icon(Icons.directions_walk_rounded, color: Color(0xFFDB2777), size: 18),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        Text(formattedSteps, style: GoogleFonts.beVietnamPro(fontSize: 18, fontWeight: FontWeight.bold, color: const Color(0xFF831843))),
-                        Text('Đốt cháy ~$caloriesBurned kcal', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFBE185D))),
+                        Text(
+                          formattedSteps,
+                          style: GoogleFonts.beVietnamPro(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF831843),
+                          ),
+                        ),
+                        Text(
+                          'Đốt cháy ~$caloriesBurned kcal',
+                          style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFFBE185D)),
+                        ),
                       ],
                     ),
                   ),
@@ -241,22 +299,14 @@ class WorkoutSummarySheet extends StatelessWidget {
                       SizedBox(width: 8),
                       Text(
                         'Đánh Giá Luyện Tập',
-                        style: TextStyle(
-                          color: Color(0xFFDBEAFE),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
-                        ),
+                        style: TextStyle(color: Color(0xFFDBEAFE), fontWeight: FontWeight.bold, fontSize: 13.5),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text(
                     aiFeedback,
-                    style: GoogleFonts.inter(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      fontSize: 13,
-                      height: 1.45,
-                    ),
+                    style: GoogleFonts.inter(color: Colors.white.withValues(alpha: 0.95), fontSize: 13, height: 1.45),
                   ),
                 ],
               ),
@@ -292,7 +342,10 @@ class WorkoutSummarySheet extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       elevation: 0,
                     ),
-                    child: Text('Xem Lịch Tập', style: GoogleFonts.beVietnamPro(fontWeight: FontWeight.bold, fontSize: 14)),
+                    child: Text(
+                      'Xem Lịch Tập',
+                      style: GoogleFonts.beVietnamPro(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
                   ),
                 ),
               ],

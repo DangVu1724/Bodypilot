@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/workout_diary_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
+import 'package:mobile/presentation/bloc/workout/workout_diary_cubit.dart';
 import 'package:mobile/presentation/screens/workout/ai_workout_suggestion_screen.dart';
 import 'package:mobile/presentation/screens/workout/workout_preference_survey_screen.dart';
 
@@ -15,10 +16,9 @@ class AiSuggestionBanner extends StatelessWidget {
     final endDate = startDate.add(Duration(days: days - 1));
 
     try {
-      final rangeList = await workoutDiaryRepository.getDailyWorkoutRange(startDate, endDate);
-      final daysWithWorkout = rangeList.where((day) => day.workoutItems.isNotEmpty).toList();
+      final daysWithWorkoutCount = await context.read<WorkoutDiaryCubit>().countExistingWorkoutDays(startDate, endDate);
 
-      if (daysWithWorkout.isNotEmpty && context.mounted) {
+      if (daysWithWorkoutCount > 0 && context.mounted) {
         final dateStr = "${DateFormat('dd/MM').format(startDate)} - ${DateFormat('dd/MM').format(endDate)}";
         final bool? shouldProceed = await showDialog<bool>(
           context: context,
@@ -52,7 +52,7 @@ class AiSuggestionBanner extends StatelessWidget {
                   Column(
                     children: [
                       Text(
-                        'Bạn đang có lịch tập sẵn trong ${daysWithWorkout.length} ngày\n($dateStr).',
+                        'Bạn đang có lịch tập sẵn trong $daysWithWorkoutCount ngày\n($dateStr).',
                         style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.45),
                         textAlign: TextAlign.center,
                       ),

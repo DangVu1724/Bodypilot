@@ -1,12 +1,10 @@
-import 'dart:async';
-
 import 'package:core_shared/models/daily_eating_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/nutrition_diary_repository.dart';
 import 'package:mobile/presentation/bloc/meal/ai_meal_cubit.dart';
 import 'package:mobile/presentation/bloc/meal/ai_meal_state.dart';
 import 'package:mobile/presentation/screens/meal/widgets/ai_suggestion/ai_meal_suggestion/ai_meal_bottom_bar.dart';
@@ -15,88 +13,53 @@ import 'package:mobile/presentation/screens/meal/widgets/ai_suggestion/ai_meal_s
 import 'package:mobile/presentation/screens/meal/widgets/ai_suggestion/ai_meal_suggestion/ai_meal_loading_view.dart';
 import 'package:mobile/presentation/screens/meal/widgets/ai_suggestion/ai_meal_suggestion/ai_meal_slot_card.dart';
 
-class AiMealSuggestionScreen extends StatefulWidget {
+class AiMealSuggestionScreen extends StatelessWidget {
   final int days;
   final bool startTomorrow;
   const AiMealSuggestionScreen({super.key, this.days = 7, this.startTomorrow = false});
 
   @override
-  State<AiMealSuggestionScreen> createState() => _AiMealSuggestionScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<AiMealCubit>(),
+      child: _AiMealSuggestionView(days: days, startTomorrow: startTomorrow),
+    );
+  }
 }
 
-class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
-  late final AiMealCubit _aiMealCubit;
-  List<DailyEatingModel> _suggestions = [];
+class _AiMealSuggestionView extends StatefulWidget {
+  final int days;
+  final bool startTomorrow;
+  const _AiMealSuggestionView({required this.days, required this.startTomorrow});
+
+  @override
+  State<_AiMealSuggestionView> createState() => _AiMealSuggestionViewState();
+}
+
+class _AiMealSuggestionViewState extends State<_AiMealSuggestionView> {
   int _selectedDayIndex = 0;
-  bool _isLoading = true;
-  String? _errorMessage;
   bool _isSaving = false;
-  bool _isRegenerating = false;
   String? _lastUserFeedback;
 
   final TextEditingController _feedbackController = TextEditingController();
-
-  Timer? _loadingTimer;
-  int _loadingStepIndex = 0;
-
-  final List<Map<String, String>> _mealSteps = const [
-    {
-      'title': 'Phân tích chỉ số & mục tiêu calo',
-      'desc': 'Đang tổng hợp thông tin cân nặng, chiều cao & mục tiêu dinh dưỡng...',
-    },
-    {
-      'title': 'Kiểm tra dị ứng & kiêng kỵ',
-      'desc': 'Rà soát danh sách thực phẩm gây dị ứng & nhóm thực phẩm hạn chế...',
-    },
-    {
-      'title': 'Lọc danh sách thực phẩm',
-      'desc': 'Đang lựa chọn các loại thực phẩm dinh dưỡng phù hợp nhất từ cơ sở dữ liệu...',
-    },
-    {'title': 'AI lên thực đơn chi tiết', 'desc': 'Gửi dữ liệu sang AI để tính toán khẩu phần ăn tối ưu...'},
-  ];
 
   late bool _startTomorrow;
 
   @override
   void initState() {
     super.initState();
-    _aiMealCubit = AiMealCubit();
     _startTomorrow = widget.startTomorrow;
-    _startLoadingTimer();
     _fetchAiSuggestion();
-  }
-
-  void _startLoadingTimer() {
-    setState(() {
-      _loadingStepIndex = 0;
-    });
-    _loadingTimer?.cancel();
-    _loadingTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (_loadingStepIndex < _mealSteps.length - 1) {
-        setState(() {
-          _loadingStepIndex++;
-        });
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
-  void _stopLoadingTimer() {
-    _loadingTimer?.cancel();
-    _loadingTimer = null;
   }
 
   @override
   void dispose() {
-    _stopLoadingTimer();
     _feedbackController.dispose();
-    _aiMealCubit.close();
     super.dispose();
   }
 
   void _fetchAiSuggestion() {
-    _aiMealCubit.fetchAiMealSuggestion(days: widget.days, startTomorrow: _startTomorrow);
+    context.read<AiMealCubit>().fetchAiMealSuggestion(days: widget.days, startTomorrow: _startTomorrow);
   }
 
   void _showAiBusyFallbackDialog() {
@@ -169,27 +132,30 @@ class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
 
   void _sendFeedback() {
     final feedbackText = _feedbackController.text.trim();
-    if (feedbackText.isEmpty || _isRegenerating || _isLoading || _isSaving) return;
+    final state = context.read<AiMealCubit>().state;
+    if (feedbackText.isEmpty || state is AiMealLoading || state is AiMealRegenerating || _isSaving) return;
 
     FocusScope.of(context).unfocus();
     _lastUserFeedback = feedbackText;
 
-    _aiMealCubit.regenerateWithFeedback(days: widget.days, startTomorrow: _startTomorrow, userFeedback: feedbackText);
+    context.read<AiMealCubit>().regenerateWithFeedback(
+      days: widget.days,
+      startTomorrow: _startTomorrow,
+      userFeedback: feedbackText,
+    );
   }
 
-  Future<void> _applyMealPlan() async {
-    if (_suggestions.isEmpty) return;
+  Future<void> _applyMealPlan(List<DailyEatingModel> suggestions) async {
+    if (suggestions.isEmpty) return;
+    final aiMealCubit = context.read<AiMealCubit>();
 
     try {
-      final startDate = _suggestions.first.date;
-      final endDate = _suggestions.last.date;
+      final startDate = suggestions.first.date;
+      final endDate = suggestions.last.date;
 
-      final rangeList = await nutritionDiaryRepository.getDailyEatingRange(startDate, endDate);
-      final daysWithFood = rangeList.where((day) {
-        return day.mealSlots.any((slot) => slot.items.isNotEmpty);
-      }).toList();
+      final daysWithFoodCount = await aiMealCubit.countExistingMealDays(startDate, endDate);
 
-      if (daysWithFood.isNotEmpty && mounted) {
+      if (daysWithFoodCount > 0 && mounted) {
         final dateStr = "${DateFormat('dd/MM/yyyy').format(startDate)} - ${DateFormat('dd/MM/yyyy').format(endDate)}";
         final bool? confirmed = await showDialog<bool>(
           context: context,
@@ -212,7 +178,7 @@ class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
               ],
             ),
             content: Text(
-              'Hệ thống phát hiện bạn đang có thực đơn trong ${daysWithFood.length} ngày (khoảng $dateStr).\n\nViệc áp dụng thực đơn AI mới sẽ XÓA TOÀN BỘ thực đơn cũ trong các ngày này và GHI ĐÈ bằng thực đơn mới.\n\nBạn có chắc chắn muốn ghi đè không?',
+              'Hệ thống phát hiện bạn đang có thực đơn trong $daysWithFoodCount ngày (khoảng $dateStr).\n\nViệc áp dụng thực đơn AI mới sẽ XÓA TOÀN BỘ thực đơn cũ trong các ngày này và GHI ĐÈ bằng thực đơn mới.\n\nBạn có chắc chắn muốn ghi đè không?',
               style: const TextStyle(fontSize: 14, color: Color(0xFF475569), height: 1.4),
             ),
             actions: [
@@ -245,8 +211,7 @@ class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
       _isSaving = true;
     });
     try {
-      final List<Map<String, dynamic>> jsonData = _suggestions.map((e) => e.toJson()).toList();
-      await nutritionDiaryRepository.addMultipleDailyEatings(jsonData);
+      await aiMealCubit.applyMealPlan(suggestions);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -270,96 +235,60 @@ class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _aiMealCubit,
-      child: BlocConsumer<AiMealCubit, AiMealState>(
-        listener: (context, state) {
-          if (state is AiMealLoading) {
-            _startLoadingTimer();
-            if (mounted) {
-              setState(() {
-                _isLoading = true;
-                _errorMessage = null;
-              });
-            }
-          } else if (state is AiMealRegenerating) {
-            _startLoadingTimer();
-            if (mounted) {
-              setState(() {
-                _isRegenerating = true;
-              });
-            }
-          } else if (state is AiMealSuccess) {
-            _stopLoadingTimer();
-            if (mounted) {
-              setState(() {
-                _isLoading = false;
-                _isRegenerating = false;
-                _suggestions = state.suggestions;
-                if (state.isRegenerated) {
-                  _feedbackController.clear();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('AI đã cập nhật thực đơn theo phản hồi của bạn!'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              });
-              if (state.isFallback) {
-                _showAiBusyFallbackDialog();
-              }
-            }
-          } else if (state is AiMealError) {
-            _stopLoadingTimer();
-            if (mounted) {
-              setState(() {
-                _isLoading = false;
-                _isRegenerating = false;
-                _errorMessage = state.message;
-              });
-            }
+    return BlocConsumer<AiMealCubit, AiMealState>(
+      listener: (context, state) {
+        if (state is AiMealSuccess) {
+          if (state.isRegenerated) {
+            _feedbackController.clear();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('AI đã cập nhật thực đơn theo phản hồi của bạn!'),
+                backgroundColor: Colors.green,
+              ),
+            );
           }
-        },
-        builder: (context, state) {
-          final isScreenLoading =
-              (state is AiMealLoading || state is AiMealRegenerating || _isLoading || _isRegenerating) &&
-              state is! AiMealSuccess &&
-              state is! AiMealError;
-          final suggestions = (state is AiMealSuccess) ? state.suggestions : _suggestions;
-          final errorMessage = (state is AiMealError) ? state.message : _errorMessage;
-          final hasValidSuggestions = !isScreenLoading && errorMessage == null && suggestions.isNotEmpty;
+          if (state.isFallback) {
+            _showAiBusyFallbackDialog();
+          }
+        }
+      },
+      builder: (context, state) {
+        final isLoading = state is AiMealInitial || state is AiMealLoading;
+        final isRegenerating = state is AiMealRegenerating;
+        final isScreenLoading = isLoading || isRegenerating;
+        final suggestions = state is AiMealSuccess ? state.suggestions : const <DailyEatingModel>[];
+        final errorMessage = state is AiMealError ? state.message : null;
+        final hasValidSuggestions = !isScreenLoading && errorMessage == null && suggestions.isNotEmpty;
 
-          return Scaffold(
-            backgroundColor: Colors.white,
-            body: isScreenLoading
-                ? AiMealLoadingView(loadingStepIndex: _loadingStepIndex, mealSteps: _mealSteps)
-                : (errorMessage != null || suggestions.isEmpty)
-                ? AiMealErrorView(onRetry: _fetchAiSuggestion, onBack: () => Navigator.of(context).pop())
-                : _buildContentState(),
-            bottomNavigationBar: hasValidSuggestions
-                ? AiMealBottomBar(
-                    feedbackController: _feedbackController,
-                    isRegenerating: _isRegenerating,
-                    isSaving: _isSaving,
-                    isLoading: _isLoading,
-                    onSendFeedback: _sendFeedback,
-                    onCancel: () => Navigator.of(context).pop(),
-                    onApply: _applyMealPlan,
-                  )
-                : null,
-          );
-        },
-      ),
+        return Scaffold(
+          backgroundColor: Colors.white,
+          body: isScreenLoading
+              ? const AiMealLoadingView()
+              : (errorMessage != null || suggestions.isEmpty)
+              ? AiMealErrorView(onRetry: _fetchAiSuggestion, onBack: () => Navigator.of(context).pop())
+              : _buildContentState(suggestions),
+          bottomNavigationBar: hasValidSuggestions
+              ? AiMealBottomBar(
+                  feedbackController: _feedbackController,
+                  isRegenerating: isRegenerating,
+                  isSaving: _isSaving,
+                  isLoading: isLoading,
+                  onSendFeedback: _sendFeedback,
+                  onCancel: () => Navigator.of(context).pop(),
+                  onApply: () => _applyMealPlan(suggestions),
+                )
+              : null,
+        );
+      },
     );
   }
 
-  Widget _buildContentState() {
-    if (_suggestions.isEmpty) {
+  Widget _buildContentState(List<DailyEatingModel> suggestions) {
+    if (suggestions.isEmpty) {
       return AiMealErrorView(onRetry: _fetchAiSuggestion, onBack: () => Navigator.of(context).pop());
     }
-    final safeIndex = _selectedDayIndex.clamp(0, _suggestions.length - 1);
-    final currentDay = _suggestions[safeIndex];
+    final safeIndex = _selectedDayIndex.clamp(0, suggestions.length - 1);
+    final currentDay = suggestions[safeIndex];
     final dateString = DateFormat('dd/MM/yyyy').format(currentDay.date);
 
     return Column(
@@ -367,7 +296,7 @@ class _AiMealSuggestionScreenState extends State<AiMealSuggestionScreen> {
       children: [
         // Header with Date Selector
         AiMealHeader(
-          suggestions: _suggestions,
+          suggestions: suggestions,
           selectedDayIndex: _selectedDayIndex,
           onSelectDay: (index) => setState(() => _selectedDayIndex = index),
           onBack: () => Navigator.of(context).pop(),

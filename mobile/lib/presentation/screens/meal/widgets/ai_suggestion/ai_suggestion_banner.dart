@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/nutrition_diary_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
+import 'package:mobile/presentation/bloc/meal/meal_cubit.dart';
 import 'package:mobile/presentation/screens/meal/ai_meal_suggestion_screen.dart';
 import 'package:mobile/presentation/screens/meal/allergy_survey_screen.dart';
 
@@ -15,12 +16,9 @@ class AiSuggestionBanner extends StatelessWidget {
     final endDate = startDate.add(Duration(days: days - 1));
 
     try {
-      final rangeList = await nutritionDiaryRepository.getDailyEatingRange(startDate, endDate);
-      final daysWithFood = rangeList.where((day) {
-        return day.mealSlots.any((slot) => slot.items.isNotEmpty);
-      }).toList();
+      final daysWithFoodCount = await context.read<MealCubit>().countExistingMealDays(startDate, endDate);
 
-      if (daysWithFood.isNotEmpty && context.mounted) {
+      if (daysWithFoodCount > 0 && context.mounted) {
         final dateStr = "${DateFormat('dd/MM').format(startDate)} - ${DateFormat('dd/MM').format(endDate)}";
         final bool? shouldProceed = await showDialog<bool>(
           context: context,
@@ -65,7 +63,7 @@ class AiSuggestionBanner extends StatelessWidget {
                   Column(
                     children: [
                       Text(
-                        'Bạn đang có thực đơn sẵn trong ${daysWithFood.length} ngày\n($dateStr).',
+                        'Bạn đang có thực đơn sẵn trong $daysWithFoodCount ngày\n($dateStr).',
                         style: const TextStyle(fontSize: 14, color: Color(0xFF64748B), height: 1.45),
                         textAlign: TextAlign.center,
                       ),

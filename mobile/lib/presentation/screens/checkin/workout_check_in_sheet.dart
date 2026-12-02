@@ -6,7 +6,6 @@ import 'package:mobile/presentation/bloc/user/user_cubit.dart';
 import 'package:mobile/presentation/bloc/user/user_state.dart';
 import 'package:mobile/presentation/bloc/checkin/checkin_cubit.dart';
 import 'package:mobile/presentation/bloc/step/step_cubit.dart';
-import 'package:mobile/data/repositories/step_repository.dart';
 import 'package:mobile/presentation/screens/checkin/checkin_result_dialog.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'package:core_shared/models/check_in_model.dart';
@@ -39,49 +38,8 @@ class _WorkoutCheckInSheetState extends State<WorkoutCheckInSheet> {
     {'value': 'SKIPPED', 'label': 'Bỏ lỡ nhiều buổi do bận/bệnh'},
   ];
 
-  Future<Map<String, dynamic>> _fetchReal7DayWorkoutStats() async {
-    try {
-      final userId = TokenService.getUserId();
-      if (userId == null || userId.isEmpty) {
-        return {'stepCount': 0, 'caloriesBurned': 0, 'activeMinutes': 0};
-      }
-
-      final now = DateTime.now();
-      final startDate = now.subtract(const Duration(days: 6));
-      final history = await stepRepository.getStepHistory(
-        userId,
-        startDate: startDate,
-        endDate: now,
-      );
-
-      int total7DaySteps = 0;
-      double total7DayCal = 0.0;
-
-      for (var item in history) {
-        total7DaySteps += item.stepCount;
-        total7DayCal += item.caloriesBurned;
-      }
-
-      if (total7DaySteps == 0 && mounted) {
-        try {
-          final liveSteps = context.read<StepCubit>().state.steps;
-          if (liveSteps > 0) {
-            total7DaySteps = liveSteps;
-            total7DayCal = liveSteps * 0.04;
-          }
-        } catch (_) {}
-      }
-
-      int activeMinutes = (total7DaySteps / 200).round();
-
-      return {
-        'stepCount': total7DaySteps,
-        'caloriesBurned': total7DayCal.round(),
-        'activeMinutes': activeMinutes,
-      };
-    } catch (e) {
-      return {'stepCount': 0, 'caloriesBurned': 0, 'activeMinutes': 0};
-    }
+  Future<Map<String, dynamic>> _fetchReal7DayWorkoutStats() {
+    return context.read<StepCubit>().getLast7DaysWorkoutStats();
   }
 
   void _toggleInjuryPart(String code) {

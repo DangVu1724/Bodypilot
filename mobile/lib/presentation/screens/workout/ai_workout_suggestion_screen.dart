@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:core_shared/core_shared.dart';
 import 'package:core_shared/models/daily_workout_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/core/di/injection_container.dart';
 import 'package:mobile/core/theme/app_theme.dart';
-import 'package:mobile/data/repositories/workout_diary_repository.dart';
 import 'package:mobile/data/services/token_service.dart';
 import 'package:mobile/presentation/bloc/workout/ai_workout_cubit.dart';
 import 'package:mobile/presentation/bloc/workout/ai_workout_state.dart';
@@ -16,63 +14,32 @@ import 'package:mobile/presentation/screens/workout/widgets/ai_suggestion/workou
 import 'package:mobile/presentation/screens/workout/widgets/ai_suggestion/workout_day_card.dart';
 
 /// Màn hình gợi ý lịch tập AI cá nhân hóa
-class AiWorkoutSuggestionScreen extends StatefulWidget {
+class AiWorkoutSuggestionScreen extends StatelessWidget {
   final int days;
   final bool startTomorrow;
   const AiWorkoutSuggestionScreen({super.key, this.days = 7, this.startTomorrow = false});
 
   @override
-  State<AiWorkoutSuggestionScreen> createState() => _AiWorkoutSuggestionScreenState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<AiWorkoutCubit>(),
+      child: _AiWorkoutSuggestionView(days: days, startTomorrow: startTomorrow),
+    );
+  }
 }
 
-class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
-  late final AiWorkoutCubit _aiWorkoutCubit;
-  List<DailyWorkoutModel> _suggestions = [];
-  int _selectedDayIndex = 0;
-  bool _isLoading = true;
-  String? _errorMessage;
-  bool _isSaving = false;
-
-  Timer? _loadingTimer;
-  int _loadingStepIndex = 0;
-
-  final List<Map<String, String>> _workoutSteps = const [
-    {
-      'title': 'Phân tích chỉ số cơ thể',
-      'desc': 'Đang phân tích thông tin cân nặng, chiều cao & mục tiêu tập luyện...',
-    },
-    {'title': 'Kiểm tra tiền sử chấn thương', 'desc': 'Rà soát danh sách chấn thương & hạn chế vận động của bạn...'},
-    {'title': 'Lọc danh sách bài tập', 'desc': 'Đang truy vấn danh sách bài tập phù hợp nhất từ cơ sở dữ liệu...'},
-    {'title': 'AI thiết lập lịch tập', 'desc': 'Gửi dữ liệu sang AI để tạo lịch trình tối ưu theo yêu cầu...'},
-  ];
-
-  void _startLoadingTimer() {
-    setState(() {
-      _loadingStepIndex = 0;
-    });
-    _loadingTimer?.cancel();
-    _loadingTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      if (_loadingStepIndex < _workoutSteps.length - 1) {
-        setState(() {
-          _loadingStepIndex++;
-        });
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
-  void _stopLoadingTimer() {
-    _loadingTimer?.cancel();
-    _loadingTimer = null;
-  }
+class _AiWorkoutSuggestionView extends StatefulWidget {
+  final int days;
+  final bool startTomorrow;
+  const _AiWorkoutSuggestionView({required this.days, required this.startTomorrow});
 
   @override
-  void dispose() {
-    _stopLoadingTimer();
-    _aiWorkoutCubit.close();
-    super.dispose();
-  }
+  State<_AiWorkoutSuggestionView> createState() => _AiWorkoutSuggestionViewState();
+}
+
+class _AiWorkoutSuggestionViewState extends State<_AiWorkoutSuggestionView> {
+  int _selectedDayIndex = 0;
+  bool _isSaving = false;
 
   String _selectedFocusBodyPart = 'NONE';
 
@@ -87,10 +54,8 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
   @override
   void initState() {
     super.initState();
-    _aiWorkoutCubit = AiWorkoutCubit();
     _startTomorrow = widget.startTomorrow;
     _selectedFocusBodyPart = TokenService.getFocusBodyPart();
-    _startLoadingTimer();
     _fetchAiSuggestion();
   }
 
@@ -106,9 +71,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
             TokenService.saveFocusBodyPart(newFocus);
             setState(() {
               _selectedFocusBodyPart = newFocus;
-              _isLoading = true;
             });
-            _startLoadingTimer();
             _fetchAiSuggestion();
           },
         );
@@ -119,23 +82,24 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
   bool _startTomorrow = false;
 
   void _fetchAiSuggestion() {
-    _aiWorkoutCubit.fetchAiWorkoutSuggestion(
+    context.read<AiWorkoutCubit>().fetchAiWorkoutSuggestion(
       days: widget.days,
       startTomorrow: _startTomorrow,
       focusBodyPart: _selectedFocusBodyPart != 'NONE' ? _selectedFocusBodyPart : null,
     );
   }
 
-  Future<void> _applyWorkoutPlan() async {
-    if (_suggestions.isEmpty) return;
+  Future<void> _applyWorkoutPlan(List<DailyWorkoutModel> suggestions) async {
+    if (suggestions.isEmpty) return;
+    final aiWorkoutCubit = context.read<AiWorkoutCubit>();
 
     try {
-      final existingWorkouts = await workoutDiaryRepository.getDailyWorkoutRange(
-        _suggestions.first.date,
-        _suggestions.last.date,
+      final existingCount = await aiWorkoutCubit.countExistingWorkoutDays(
+        suggestions.first.date,
+        suggestions.last.date,
       );
 
-      if (existingWorkouts.isNotEmpty && mounted) {
+      if (existingCount > 0 && mounted) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -154,7 +118,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
               ],
             ),
             content: Text(
-              'Từ ngày ${DateFormat('dd/MM').format(_suggestions.first.date)} đến ${DateFormat('dd/MM').format(_suggestions.last.date)} bạn đã có lịch tập. Bạn có muốn ghi đè bằng lịch tập mới này không?',
+              'Từ ngày ${DateFormat('dd/MM').format(suggestions.first.date)} đến ${DateFormat('dd/MM').format(suggestions.last.date)} bạn đã có lịch tập. Bạn có muốn ghi đè bằng lịch tập mới này không?',
               style: const TextStyle(fontSize: 14, color: Color(0xFF475569), height: 1.4),
             ),
             actions: [
@@ -188,8 +152,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
       _isSaving = true;
     });
     try {
-      final List<Map<String, dynamic>> jsonData = _suggestions.map((e) => e.toJson()).toList();
-      await workoutDiaryRepository.addMultipleDailyWorkouts(jsonData);
+      await aiWorkoutCubit.applyWorkoutPlan(suggestions);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -227,56 +190,44 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider.value(
-      value: _aiWorkoutCubit,
-      child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
-        body: BlocConsumer<AiWorkoutCubit, AiWorkoutState>(
-          listener: (context, state) {
-            if (state is AiWorkoutSuccess) {
-              _stopLoadingTimer();
-              setState(() {
-                _suggestions = state.suggestions;
-                _isLoading = false;
-                _errorMessage = null;
-                _selectedDayIndex = 0;
-              });
-            } else if (state is AiWorkoutError) {
-              _stopLoadingTimer();
-              setState(() {
-                _isLoading = false;
-                _errorMessage = state.message;
-              });
-            }
-          },
-          builder: (context, state) {
-            final isScreenLoading =
-                (state is AiWorkoutLoading || _isLoading) && state is! AiWorkoutSuccess && state is! AiWorkoutError;
-            final suggestions = (state is AiWorkoutSuccess) ? state.suggestions : _suggestions;
-            final errorMessage = (state is AiWorkoutError) ? state.message : _errorMessage;
-            final hasValidSuggestions = !isScreenLoading && errorMessage == null && suggestions.isNotEmpty;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: BlocConsumer<AiWorkoutCubit, AiWorkoutState>(
+        listener: (context, state) {
+          if (state is AiWorkoutSuccess) {
+            setState(() {
+              _selectedDayIndex = 0;
+            });
+          }
+        },
+        builder: (context, state) {
+          final isScreenLoading = state is AiWorkoutInitial || state is AiWorkoutLoading;
+          final suggestions = state is AiWorkoutSuccess ? state.suggestions : const <DailyWorkoutModel>[];
+          final errorMessage = state is AiWorkoutError ? state.message : null;
+          final hasValidSuggestions = !isScreenLoading && errorMessage == null && suggestions.isNotEmpty;
 
-            if (isScreenLoading) {
-              return WorkoutAiLoadingWidget(currentStepIndex: _loadingStepIndex, steps: _workoutSteps);
-            }
+          if (isScreenLoading) {
+            return const WorkoutAiLoadingWidget();
+          }
 
-            if (errorMessage != null && suggestions.isEmpty) {
-              return _buildErrorStateWidget(errorMessage);
-            }
+          if (errorMessage != null && suggestions.isEmpty) {
+            return _buildErrorStateWidget(errorMessage);
+          }
 
-            return Column(
-              children: [
-                _buildDarkHeader(),
-                Expanded(
-                  child: hasValidSuggestions
-                      ? _buildWorkoutContentWidget(suggestions[_selectedDayIndex])
-                      : const SizedBox.shrink(),
-                ),
-                if (hasValidSuggestions) _buildBottomBarWidget(),
-              ],
-            );
-          },
-        ),
+          final safeIndex = hasValidSuggestions ? _selectedDayIndex.clamp(0, suggestions.length - 1) : 0;
+
+          return Column(
+            children: [
+              _buildDarkHeader(suggestions),
+              Expanded(
+                child: hasValidSuggestions
+                    ? _buildWorkoutContentWidget(suggestions[safeIndex])
+                    : const SizedBox.shrink(),
+              ),
+              if (hasValidSuggestions) _buildBottomBarWidget(suggestions),
+            ],
+          );
+        },
       ),
     );
   }
@@ -312,14 +263,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-              onPressed: () {
-                setState(() {
-                  _isLoading = true;
-                  _errorMessage = null;
-                });
-                _startLoadingTimer();
-                _fetchAiSuggestion();
-              },
+              onPressed: _fetchAiSuggestion,
               child: Text(
                 'Thử lại ngay',
                 style: GoogleFonts.workSans(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
@@ -369,7 +313,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
     );
   }
 
-  Widget _buildDarkHeader() {
+  Widget _buildDarkHeader(List<DailyWorkoutModel> suggestions) {
     final weekdays = const ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
     return Container(
@@ -431,9 +375,9 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: _suggestions.length,
+              itemCount: suggestions.length,
               itemBuilder: (context, index) {
-                final day = _suggestions[index];
+                final day = suggestions[index];
                 final isSelected = _selectedDayIndex == index;
                 final dayName = weekdays[day.date.weekday - 1];
                 final dayNum = day.date.day.toString();
@@ -488,7 +432,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
     );
   }
 
-  Widget _buildBottomBarWidget() {
+  Widget _buildBottomBarWidget(List<DailyWorkoutModel> suggestions) {
     return Container(
       padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
       decoration: const BoxDecoration(
@@ -505,7 +449,7 @@ class _AiWorkoutSuggestionScreenState extends State<AiWorkoutSuggestionScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              onPressed: _isSaving ? null : _applyWorkoutPlan,
+              onPressed: _isSaving ? null : () => _applyWorkoutPlan(suggestions),
               child: _isSaving
                   ? const SizedBox(
                       width: 24,

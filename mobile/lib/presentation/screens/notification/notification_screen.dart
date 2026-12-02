@@ -55,13 +55,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // Custom Clean Header
               _buildHeader(context),
 
-              // Filter Chips Row
               _buildFilterChips(context),
 
-              // Main Notification List
               Expanded(
                 child: BlocBuilder<NotificationCubit, NotificationState>(
                   builder: (context, state) {
@@ -129,10 +126,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 onPressed: () {
                   context.read<NotificationCubit>().markAllAsRead();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Đã đánh dấu đọc tất cả thông báo'),
-                      duration: Duration(seconds: 2),
-                    ),
+                    const SnackBar(content: Text('Đã đánh dấu đọc tất cả thông báo'), duration: Duration(seconds: 2)),
                   );
                 },
                 child: const Text(
@@ -187,9 +181,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   selected: isSelected,
                   selectedColor: const Color(0xFF1E293B),
                   backgroundColor: Colors.white.withValues(alpha: 0.65),
-                  side: BorderSide(
-                    color: isSelected ? const Color(0xFF1E293B) : Colors.white.withValues(alpha: 0.4),
-                  ),
+                  side: BorderSide(color: isSelected ? const Color(0xFF1E293B) : Colors.white.withValues(alpha: 0.4)),
                   onSelected: (selected) {
                     if (selected) {
                       context.read<NotificationCubit>().setFilter(filter);
@@ -216,10 +208,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Đã xóa thông báo'),
-            action: SnackBarAction(
-              label: 'Hoàn tác',
-              onPressed: () {},
-            ),
+            action: SnackBarAction(label: 'Hoàn tác', onPressed: () {}),
           ),
         );
       },
@@ -245,14 +234,10 @@ class _NotificationScreenState extends State<NotificationScreen> {
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: item.isRead
-                ? Colors.white.withValues(alpha: 0.8)
-                : Colors.white,
+            color: item.isRead ? Colors.white.withValues(alpha: 0.8) : Colors.white,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: item.isRead
-                  ? Colors.white.withValues(alpha: 0.5)
-                  : categoryColor.withValues(alpha: 0.6),
+              color: item.isRead ? Colors.white.withValues(alpha: 0.5) : categoryColor.withValues(alpha: 0.6),
               width: item.isRead ? 1 : 1.5,
             ),
             boxShadow: [
@@ -269,10 +254,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               // Category Icon Avatar
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: categoryColor.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
+                decoration: BoxDecoration(color: categoryColor.withValues(alpha: 0.12), shape: BoxShape.circle),
                 child: Icon(categoryIcon, color: categoryColor, size: 22),
               ),
               const SizedBox(width: 14),
@@ -300,10 +282,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                             margin: const EdgeInsets.only(left: 8),
                             width: 9,
                             height: 9,
-                            decoration: BoxDecoration(
-                              color: categoryColor,
-                              shape: BoxShape.circle,
-                            ),
+                            decoration: BoxDecoration(color: categoryColor, shape: BoxShape.circle),
                           ),
                       ],
                     ),
@@ -322,10 +301,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       children: [
                         Text(
                           _formatTimestamp(item.timestamp),
-                          style: const TextStyle(
-                            color: Color(0xFF64748B),
-                            fontSize: 11,
-                          ),
+                          style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -335,11 +311,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           ),
                           child: Text(
                             item.category.displayName,
-                            style: TextStyle(
-                              color: categoryColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: TextStyle(color: categoryColor, fontSize: 10, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -369,24 +341,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.4),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.notifications_off_outlined,
-              color: Color(0xFF64748B),
-              size: 48,
-            ),
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.4), shape: BoxShape.circle),
+            child: const Icon(Icons.notifications_off_outlined, color: Color(0xFF64748B), size: 48),
           ),
           const SizedBox(height: 16),
           Text(
             title,
-            style: const TextStyle(
-              color: Color(0xFF0F172A),
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(color: Color(0xFF0F172A), fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
           Padding(
@@ -394,10 +355,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
             child: Text(
               sub,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF475569),
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: Color(0xFF475569), fontSize: 13),
             ),
           ),
         ],

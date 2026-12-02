@@ -1,85 +1,144 @@
-import 'dart:convert';
-
 import 'package:core_shared/models/user_model.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Quản lý trạng thái người dùng và cấu hình cục bộ qua Hive ('user_box').
+/// Dữ liệu của mỗi người dùng được lưu trong 1 Map duy nhất với key là `userId`,
+/// giúp tối ưu hóa bộ nhớ, chống xung đột tài khoản và dọn dẹp tức thì khi đăng xuất.
 class TokenService {
-  static const String _tokenKey = 'jwt_token';
-  static const String _userIdKey = 'user_id';
-  static const String _isAssessmentCompletedKey = 'is_assessment_completed';
-  static const String _isMealSurveyCompletedKey = 'is_meal_survey_completed';
-  static const String _isWorkoutSurveyCompletedKey = 'is_workout_survey_completed';
-  static const String _lastActivityKey = 'last_activity_at';
-  static const String _cachedUserKey = 'cached_user';
-  static const String _streakCountKey = 'streak_count';
-  static const String _lastStreakDateKey = 'last_streak_date';
+  static const String _boxName = 'user_box';
+  static const String _activeUserIdKey = 'active_user_id';
 
   // Cấu hình lịch dọn dẹp lịch sử chat AI tự động (TTL 7 ngày, tối đa 50 tin nhắn)
-  static const String _chatHistoryPrefix = 'chat_history_';
-  static const String _chatHistoryUpdatedAtPrefix = 'chat_history_updated_at_';
   static const int _chatHistoryRetentionDays = 7;
   static const int _maxChatHistoryMessages = 50;
 
-  static SharedPreferences? _prefs;
+  static Box? get _boxOrNull {
+    if (Hive.isBoxOpen(_boxName)) {
+      return Hive.box(_boxName);
+    }
+    return null;
+  }
 
+  static Future<Box> _getBox() async {
+    if (!Hive.isBoxOpen(_boxName)) {
+      return await Hive.openBox(_boxName);
+    }
+    return Hive.box(_boxName);
+  }
+
+  /// Khởi tạo và dọn dẹp dữ liệu cũ quá hạn
   static Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    await _getBox();
     await cleanupExpiredChatHistories(activeUserId: getUserId());
   }
 
-  static Future<void> saveToken(String token, String userId, bool isAssessmentCompleted) async {
+  /// Lấy toàn bộ dữ liệu cục bộ của User theo Map
+  static Map<String, dynamic> _getUserMap([String? userId]) {
+    final uid = userId ?? getUserId();
+    if (uid == null || uid.isEmpty) return {};
+    final box = _boxOrNull;
+    if (box == null) return {};
+
+    final raw = box.get(uid);
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
+    }
+    return {};
+  }
+
+  /// Cập nhật một hoặc nhiều trường trong Map của User
+  static Future<void> _updateUserData(String? userId, Map<String, dynamic> Function(Map<String, dynamic> current) update) async {
+    final uid = userId ?? getUserId();
+    if (uid == null || uid.isEmpty) return;
+    final box = await _getBox();
+    final current = _getUserMap(uid);
+    final updated = update(Map<String, dynamic>.from(current));
+    await box.put(uid, updated);
+  }
+
+  /// Cập nhật nhanh một trường đơn lẻ
+  static Future<void> _setUserField(String? userId, String key, dynamic value) async {
+    await _updateUserData(userId, (current) => current..[key] = value);
+  }
+
+  /// Lưu trạng thái phiên đăng nhập của người dùng.
+  /// Access Token và Refresh Token được quản lý tự động bởi Supabase Auth SDK.
+  static Future<void> saveSession(String userId) async {
     final previousUserId = getUserId();
     if (previousUserId != null && previousUserId.isNotEmpty && previousUserId != userId) {
-      // Nếu chuyển sang tài khoản khác trên cùng thiết bị, xóa ngay lịch sử chat của tài khoản trước
       await clearChatHistory(previousUserId);
     }
 
-    await _prefs?.setString(_tokenKey, token);
-    await _prefs?.setString(_userIdKey, userId);
-    await _prefs?.setBool(_isAssessmentCompletedKey, isAssessmentCompleted);
-    await updateLastActivity();
+    final box = await _getBox();
+    await box.put(_activeUserIdKey, userId);
+
+    await _updateUserData(userId, (current) {
+      return current
+        ..['lastActivityAt'] = DateTime.now().millisecondsSinceEpoch;
+    });
+
     await cleanupExpiredChatHistories(activeUserId: userId);
   }
 
+  /// Tương thích ngược với các hàm gọi cũ
+  static Future<void> saveToken([String? token, String? userId, bool? isAssessmentCompleted]) async {
+    if (userId != null) {
+      await saveSession(userId);
+    }
+  }
+
+  /// Lấy Access Token còn hạn mới nhất trực tiếp từ phiên của Supabase
   static String? getToken() {
-    return _prefs?.getString(_tokenKey);
+    try {
+      return Supabase.instance.client.auth.currentSession?.accessToken;
+    } catch (_) {
+      return null;
+    }
   }
 
+  /// Lấy User ID của người dùng đang đăng nhập
   static String? getUserId() {
-    return _prefs?.getString(_userIdKey);
+    try {
+      final sessionUserId = Supabase.instance.client.auth.currentSession?.user.id;
+      if (sessionUserId != null && sessionUserId.isNotEmpty) {
+        return sessionUserId;
+      }
+    } catch (_) {}
+    return _boxOrNull?.get(_activeUserIdKey) as String?;
   }
 
-  static bool isAssessmentCompleted() {
-    return _prefs?.getBool(_isAssessmentCompletedKey) ?? false;
+  /// Trạng thái khảo sát thể trạng: Kiểm tra trực tiếp từ Database qua hồ sơ người dùng
+  static bool isAssessmentCompleted([String? userId]) {
+    return getCachedUser(userId)?.profile?.isAssessmentCompleted ?? false;
   }
 
   static Future<void> setAssessmentCompleted(bool isCompleted) async {
-    await _prefs?.setBool(_isAssessmentCompletedKey, isCompleted);
+    // Không cần lưu key riêng ở local nữa, trạng thái được Backend lưu và quản lý trực tiếp trong Database
   }
 
   static bool isMealSurveyCompleted() {
-    return _prefs?.getBool(_isMealSurveyCompletedKey) ?? false;
+    return _getUserMap()['isMealSurveyCompleted'] as bool? ?? false;
   }
 
   static Future<void> setMealSurveyCompleted(bool isCompleted) async {
-    await _prefs?.setBool(_isMealSurveyCompletedKey, isCompleted);
+    await _setUserField(null, 'isMealSurveyCompleted', isCompleted);
   }
 
   static bool isWorkoutSurveyCompleted() {
-    return _prefs?.getBool(_isWorkoutSurveyCompletedKey) ?? false;
+    return _getUserMap()['isWorkoutSurveyCompleted'] as bool? ?? false;
   }
 
   static Future<void> setWorkoutSurveyCompleted(bool isCompleted) async {
-    await _prefs?.setBool(_isWorkoutSurveyCompletedKey, isCompleted);
+    await _setUserField(null, 'isWorkoutSurveyCompleted', isCompleted);
   }
 
   static Future<void> updateLastActivity() async {
-    await _prefs?.setInt(_lastActivityKey, DateTime.now().millisecondsSinceEpoch);
+    await _setUserField(null, 'lastActivityAt', DateTime.now().millisecondsSinceEpoch);
   }
 
   static bool isSessionValid() {
-    final lastActivity = _prefs?.getInt(_lastActivityKey);
+    final lastActivity = _getUserMap()['lastActivityAt'] as int?;
     if (lastActivity == null) return false;
 
     final lastActivityDate = DateTime.fromMillisecondsSinceEpoch(lastActivity);
@@ -89,38 +148,15 @@ class TokenService {
     return difference < 7;
   }
 
+  /// Đăng xuất và dọn dẹp sạch toàn bộ cache của người dùng trong Hive
   static Future<void> removeToken() async {
     final currentUserId = getUserId();
+    final box = await _getBox();
+    await box.delete(_activeUserIdKey);
+
     if (currentUserId != null && currentUserId.isNotEmpty) {
-      await _prefs?.remove('${_mealCheckInSummaryKey}_$currentUserId');
-      await _prefs?.remove('${_workoutCheckInSummaryKey}_$currentUserId');
-      await _prefs?.remove('${_isMealCheckInDoneKey}_$currentUserId');
-      await _prefs?.remove('${_isWorkoutCheckInDoneKey}_$currentUserId');
-      await _prefs?.remove('${_streakCountKey}_$currentUserId');
-      await _prefs?.remove('${_lastStreakDateKey}_$currentUserId');
-      await _prefs?.remove('focus_body_part_$currentUserId');
-      await _prefs?.remove('selected_chat_model_$currentUserId');
-      await _prefs?.remove('${_cachedUserKey}_$currentUserId');
+      await box.delete(currentUserId);
     }
-
-    await _prefs?.remove(_tokenKey);
-    await _prefs?.remove(_userIdKey);
-    await _prefs?.remove(_isAssessmentCompletedKey);
-    await _prefs?.remove(_isMealSurveyCompletedKey);
-    await _prefs?.remove(_isWorkoutSurveyCompletedKey);
-    await _prefs?.remove(_lastActivityKey);
-    await _prefs?.remove(_cachedUserKey);
-    await _prefs?.remove(_mealCheckInSummaryKey);
-    await _prefs?.remove(_workoutCheckInSummaryKey);
-    await _prefs?.remove(_isMealCheckInDoneKey);
-    await _prefs?.remove(_isWorkoutCheckInDoneKey);
-    await _prefs?.remove(_streakCountKey);
-    await _prefs?.remove(_lastStreakDateKey);
-    await _prefs?.remove('focus_body_part');
-    await _prefs?.remove('selected_chat_model');
-
-    // Dọn dẹp các lịch sử chat đã quá hạn lưu trữ 7 ngày (giữ lại lịch sử trong hạn nếu chính chủ đăng nhập lại)
-    await cleanupExpiredChatHistories(activeUserId: currentUserId);
 
     try {
       if (Hive.isBoxOpen('assessment_box')) {
@@ -133,23 +169,23 @@ class TokenService {
   }
 
   static bool hasToken() {
-    return _prefs?.containsKey(_tokenKey) ?? false;
+    try {
+      return Supabase.instance.client.auth.currentSession != null;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<void> saveUserCache(UserModel user) async {
-    final userJson = jsonEncode(user.toJson());
-    await _prefs?.setString(_cachedUserKey, userJson);
-    await _prefs?.setString('${_cachedUserKey}_${user.id}', userJson);
+    await _setUserField(user.id, 'cachedUser', user.toJson());
   }
 
   static UserModel? getCachedUser([String? userId]) {
-    final uid = userId ?? getUserId();
-    final jsonString = (uid != null ? _prefs?.getString('${_cachedUserKey}_$uid') : null) ??
-        _prefs?.getString(_cachedUserKey);
-    if (jsonString != null) {
+    final raw = _getUserMap(userId)['cachedUser'];
+    if (raw is Map) {
       try {
-        return UserModel.fromJson(jsonDecode(jsonString));
-      } catch (e) {
+        return UserModel.fromJson(Map<String, dynamic>.from(raw));
+      } catch (_) {
         return null;
       }
     }
@@ -172,28 +208,20 @@ class TokenService {
     return validMessages;
   }
 
-  /// Tự động dọn các lịch sử chat đã quá hạn 7 ngày hoặc thuộc về tài khoản cũ khi đổi tài khoản
+  /// Tự động dọn các lịch sử chat đã quá hạn 7 ngày
   static Future<void> cleanupExpiredChatHistories({String? activeUserId}) async {
-    final prefs = _prefs;
-    if (prefs == null) return;
+    final box = _boxOrNull;
+    if (box == null) return;
 
     final now = DateTime.now();
-    final keys = prefs.getKeys().toList();
+    final allKeys = box.keys.toList();
 
-    for (final key in keys) {
-      if (!key.startsWith(_chatHistoryPrefix) || key.startsWith(_chatHistoryUpdatedAtPrefix)) {
-        continue;
-      }
-      final uid = key.substring(_chatHistoryPrefix.length);
-      if (uid.isEmpty) continue;
+    for (final key in allKeys) {
+      if (key == _activeUserIdKey) continue;
+      final uid = key.toString();
 
-      // Nếu có activeUserId đang đăng nhập và khóa thuộc về tài khoản khác -> xóa để tránh lộ dữ liệu chéo tài khoản
-      if (activeUserId != null && activeUserId.isNotEmpty && uid != activeUserId) {
-        await clearChatHistory(uid);
-        continue;
-      }
-
-      final updatedAtMs = prefs.getInt('$_chatHistoryUpdatedAtPrefix$uid');
+      final userMap = _getUserMap(uid);
+      final updatedAtMs = userMap['chatHistoryUpdatedAt'] as int?;
       if (updatedAtMs != null) {
         final updatedAt = DateTime.fromMillisecondsSinceEpoch(updatedAtMs);
         if (now.difference(updatedAt).inDays >= _chatHistoryRetentionDays) {
@@ -205,12 +233,16 @@ class TokenService {
 
   static Future<void> saveChatHistory(String userId, List<Map<String, dynamic>> messagesJson) async {
     final pruned = _pruneChatMessages(messagesJson);
-    await _prefs?.setString('$_chatHistoryPrefix$userId', jsonEncode(pruned));
-    await _prefs?.setInt('$_chatHistoryUpdatedAtPrefix$userId', DateTime.now().millisecondsSinceEpoch);
+    await _updateUserData(userId, (current) {
+      return current
+        ..['chatHistory'] = pruned
+        ..['chatHistoryUpdatedAt'] = DateTime.now().millisecondsSinceEpoch;
+    });
   }
 
   static List<Map<String, dynamic>> getChatHistory(String userId) {
-    final updatedAtMs = _prefs?.getInt('$_chatHistoryUpdatedAtPrefix$userId');
+    final userMap = _getUserMap(userId);
+    final updatedAtMs = userMap['chatHistoryUpdatedAt'] as int?;
     if (updatedAtMs != null) {
       final updatedAt = DateTime.fromMillisecondsSinceEpoch(updatedAtMs);
       if (DateTime.now().difference(updatedAt).inDays >= _chatHistoryRetentionDays) {
@@ -219,17 +251,12 @@ class TokenService {
       }
     }
 
-    final raw = _prefs?.getString('$_chatHistoryPrefix$userId');
-    if (raw != null && raw.isNotEmpty) {
+    final raw = userMap['chatHistory'];
+    if (raw is List) {
       try {
-        final List<dynamic> decoded = jsonDecode(raw);
-        final list = decoded.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-        final pruned = _pruneChatMessages(list);
-        if (pruned.length != list.length) {
-          _prefs?.setString('$_chatHistoryPrefix$userId', jsonEncode(pruned));
-        }
-        return pruned;
-      } catch (e) {
+        final list = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        return _pruneChatMessages(list);
+      } catch (_) {
         return [];
       }
     }
@@ -237,131 +264,90 @@ class TokenService {
   }
 
   static Future<void> clearChatHistory(String userId) async {
-    await _prefs?.remove('$_chatHistoryPrefix$userId');
-    await _prefs?.remove('$_chatHistoryUpdatedAtPrefix$userId');
+    await _updateUserData(userId, (current) {
+      return current
+        ..remove('chatHistory')
+        ..remove('chatHistoryUpdatedAt');
+    });
   }
 
   static Future<void> saveSelectedModel(String model, [String? userId]) async {
-    final uid = userId ?? getUserId();
-    if (uid != null) {
-      await _prefs?.setString('selected_chat_model_$uid', model);
-    }
-    await _prefs?.setString('selected_chat_model', model);
+    await _setUserField(userId, 'selectedChatModel', model);
   }
 
   static String? getSelectedModel([String? userId]) {
-    final uid = userId ?? getUserId();
-    return (uid != null ? _prefs?.getString('selected_chat_model_$uid') : null) ??
-        _prefs?.getString('selected_chat_model');
+    return _getUserMap(userId)['selectedChatModel'] as String?;
   }
 
   static Future<void> saveFocusBodyPart(String bodyPart, [String? userId]) async {
-    final uid = userId ?? getUserId();
-    if (uid != null) {
-      await _prefs?.setString('focus_body_part_$uid', bodyPart);
-    }
-    await _prefs?.setString('focus_body_part', bodyPart);
+    await _setUserField(userId, 'focusBodyPart', bodyPart);
   }
 
   static String getFocusBodyPart([String? userId]) {
-    final uid = userId ?? getUserId();
-    return (uid != null ? _prefs?.getString('focus_body_part_$uid') : null) ??
-        _prefs?.getString('focus_body_part') ??
-        'NONE';
+    return _getUserMap(userId)['focusBodyPart'] as String? ?? 'NONE';
   }
 
-  static const String _mealCheckInSummaryKey = 'meal_checkin_summary';
-  static const String _workoutCheckInSummaryKey = 'workout_checkin_summary';
-  static const String _isMealCheckInDoneKey = 'is_meal_checkin_done';
-  static const String _isWorkoutCheckInDoneKey = 'is_workout_checkin_done';
-
   static bool isMealCheckInDone([String? userId]) {
-    final uid = userId ?? getUserId();
-    if (uid == null) return false;
-    return _prefs?.getBool('${_isMealCheckInDoneKey}_$uid') ?? false;
+    return _getUserMap(userId)['isMealCheckInDone'] as bool? ?? false;
   }
 
   static Future<void> setMealCheckInDone(bool isDone, {Map<String, dynamic>? summary, String? userId}) async {
-    final uid = userId ?? getUserId();
-    if (uid != null) {
-      await _prefs?.setBool('${_isMealCheckInDoneKey}_$uid', isDone);
+    await _updateUserData(userId, (current) {
+      current['isMealCheckInDone'] = isDone;
       if (summary != null) {
-        await _prefs?.setString('${_mealCheckInSummaryKey}_$uid', jsonEncode(summary));
+        current['mealCheckInSummary'] = summary;
       }
-    }
-    await _prefs?.setBool(_isMealCheckInDoneKey, isDone);
-    if (summary != null) {
-      await _prefs?.setString(_mealCheckInSummaryKey, jsonEncode(summary));
-    }
+      return current;
+    });
   }
 
   static Map<String, dynamic>? getMealCheckInSummary([String? userId]) {
-    final uid = userId ?? getUserId();
-    if (uid == null) return null;
-    final raw = _prefs?.getString('${_mealCheckInSummaryKey}_$uid') ?? _prefs?.getString(_mealCheckInSummaryKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        return jsonDecode(raw) as Map<String, dynamic>;
-      } catch (_) {}
+    final raw = _getUserMap(userId)['mealCheckInSummary'];
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
     }
     return null;
   }
 
   static bool isWorkoutCheckInDone([String? userId]) {
-    final uid = userId ?? getUserId();
-    if (uid == null) return false;
-    return _prefs?.getBool('${_isWorkoutCheckInDoneKey}_$uid') ?? false;
+    return _getUserMap(userId)['isWorkoutCheckInDone'] as bool? ?? false;
   }
 
   static Future<void> setWorkoutCheckInDone(bool isDone, {Map<String, dynamic>? summary, String? userId}) async {
-    final uid = userId ?? getUserId();
-    if (uid != null) {
-      await _prefs?.setBool('${_isWorkoutCheckInDoneKey}_$uid', isDone);
+    await _updateUserData(userId, (current) {
+      current['isWorkoutCheckInDone'] = isDone;
       if (summary != null) {
-        await _prefs?.setString('${_workoutCheckInSummaryKey}_$uid', jsonEncode(summary));
+        current['workoutCheckInSummary'] = summary;
       }
-    }
-    await _prefs?.setBool(_isWorkoutCheckInDoneKey, isDone);
-    if (summary != null) {
-      await _prefs?.setString(_workoutCheckInSummaryKey, jsonEncode(summary));
-    }
+      return current;
+    });
   }
 
   static Map<String, dynamic>? getWorkoutCheckInSummary([String? userId]) {
-    final uid = userId ?? getUserId();
-    if (uid == null) return null;
-    final raw = _prefs?.getString('${_workoutCheckInSummaryKey}_$uid') ?? _prefs?.getString(_workoutCheckInSummaryKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        return jsonDecode(raw) as Map<String, dynamic>;
-      } catch (_) {}
+    final raw = _getUserMap(userId)['workoutCheckInSummary'];
+    if (raw is Map) {
+      return Map<String, dynamic>.from(raw);
     }
     return null;
   }
 
-  /// Cập nhật và lấy số ngày chuỗi đăng nhập (Streak) liên tiếp ngoại tuyến
+  /// Cập nhật và lấy số ngày chuỗi đăng nhập (Streak) liên tiếp
   static int updateAndGetStreak([String? userId]) {
-    if (_prefs == null) return 1;
-
     final uid = userId ?? getUserId();
-    final streakKey = uid != null ? '${_streakCountKey}_$uid' : _streakCountKey;
-    final dateKey = uid != null ? '${_lastStreakDateKey}_$uid' : _lastStreakDateKey;
+    final userMap = _getUserMap(uid);
 
     final now = DateTime.now();
     final todayStr = "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}";
-    final lastDateStr = _prefs?.getString(dateKey);
-    int currentStreak = _prefs?.getInt(streakKey) ?? 0;
+    final lastDateStr = userMap['lastStreakDate'] as String?;
+    int currentStreak = userMap['streakCount'] as int? ?? 0;
 
     if (lastDateStr == null || lastDateStr.isEmpty) {
-      // Lần đầu vào ứng dụng -> Khởi tạo streak = 1
       currentStreak = 1;
-      _prefs?.setString(dateKey, todayStr);
-      _prefs?.setInt(streakKey, currentStreak);
+      _updateUserData(uid, (c) => c..['lastStreakDate'] = todayStr..['streakCount'] = currentStreak);
     } else if (lastDateStr == todayStr) {
-      // Trong cùng một ngày -> Giữ nguyên streak hiện tại
       if (currentStreak < 1) {
         currentStreak = 1;
-        _prefs?.setInt(streakKey, currentStreak);
+        _setUserField(uid, 'streakCount', currentStreak);
       }
     } else {
       try {
@@ -371,29 +357,23 @@ class TokenService {
         final differenceInDays = todayDate.difference(lastDate).inDays;
 
         if (differenceInDays == 1) {
-          // Ngày kế tiếp liên tục -> Cộng 1 ngày vào chuỗi (+1)
           currentStreak += 1;
         } else if (differenceInDays > 1) {
-          // Bỏ lỡ ít nhất 1 ngày -> Reset chuỗi về 1
           currentStreak = 1;
         } else {
-          // Trường hợp đổi múi giờ hoặc lùi ngày -> giữ nguyên
           if (currentStreak < 1) currentStreak = 1;
         }
 
-        _prefs?.setString(dateKey, todayStr);
-        _prefs?.setInt(streakKey, currentStreak);
+        _updateUserData(uid, (c) => c..['lastStreakDate'] = todayStr..['streakCount'] = currentStreak);
       } catch (e) {
         currentStreak = 1;
-        _prefs?.setString(dateKey, todayStr);
-        _prefs?.setInt(streakKey, currentStreak);
+        _updateUserData(uid, (c) => c..['lastStreakDate'] = todayStr..['streakCount'] = currentStreak);
       }
     }
 
     return currentStreak;
   }
 
-  /// Lấy số ngày streak hiện tại
   static int getStreakCount([String? userId]) {
     return updateAndGetStreak(userId);
   }
